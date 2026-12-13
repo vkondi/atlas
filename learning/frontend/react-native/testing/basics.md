@@ -9,6 +9,7 @@ Testing is critical for React Native apps: mobile platforms have diverse hardwar
 ## Why It Matters
 
 Insufficient testing in React Native leads to:
+
 - **Device-specific crashes**: Code works on your device but fails on user devices
 - **Network failures**: App breaks in poor connectivity (common on mobile)
 - **State inconsistencies**: UI out of sync with data on specific paths
@@ -45,22 +46,23 @@ Test individual functions and utilities in isolation:
 
 ```javascript
 // math-utils.test.js
-import { add, multiply } from './math-utils'
+import { add, multiply } from './math-utils';
 
 describe('Math Utilities', () => {
   it('adds two numbers correctly', () => {
-    expect(add(2, 3)).toBe(5)
-  })
-  
+    expect(add(2, 3)).toBe(5);
+  });
+
   it('multiplies two numbers correctly', () => {
-    expect(multiply(4, 5)).toBe(20)
-  })
-})
+    expect(multiply(4, 5)).toBe(20);
+  });
+});
 ```
 
 **Tools**: Jest (included with React Native)
 
 **Best practices**:
+
 - Test one thing per test
 - Use descriptive test names
 - Use arrange-act-assert pattern
@@ -74,30 +76,31 @@ Test React components: rendering and user interactions:
 
 ```javascript
 // MyButton.test.js
-import { render, fireEvent } from '@testing-library/react-native'
-import MyButton from './MyButton'
+import { render, fireEvent } from '@testing-library/react-native';
+import MyButton from './MyButton';
 
 describe('MyButton', () => {
   it('renders correctly', () => {
-    const { getByText } = render(<MyButton title="Press me" />)
-    expect(getByText('Press me')).toBeTruthy()
-  })
-  
+    const { getByText } = render(<MyButton title="Press me" />);
+    expect(getByText('Press me')).toBeTruthy();
+  });
+
   it('calls onPress callback when pressed', () => {
-    const mockOnPress = jest.fn()
+    const mockOnPress = jest.fn();
     const { getByText } = render(
-      <MyButton title="Press me" onPress={mockOnPress} />
-    )
-    
-    fireEvent.press(getByText('Press me'))
-    expect(mockOnPress).toHaveBeenCalled()
-  })
-})
+      <MyButton title="Press me" onPress={mockOnPress} />,
+    );
+
+    fireEvent.press(getByText('Press me'));
+    expect(mockOnPress).toHaveBeenCalled();
+  });
+});
 ```
 
 **Tools**: React Native Testing Library (recommended)
 
 **What to test**:
+
 - Component renders correctly
 - User interactions trigger callbacks
 - Conditional rendering works
@@ -111,30 +114,30 @@ Test multiple components working together:
 
 ```javascript
 // UserFlow.test.js
-import { render, fireEvent, waitFor } from '@testing-library/react-native'
-import App from './App'
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import App from './App';
 
 describe('User Authentication Flow', () => {
   it('user can sign up and see dashboard', async () => {
-    const { getByPlaceholderText, getByText } = render(<App />)
-    
+    const { getByPlaceholderText, getByText } = render(<App />);
+
     // Type email
-    const emailInput = getByPlaceholderText('Email')
-    fireEvent.changeText(emailInput, 'user@example.com')
-    
+    const emailInput = getByPlaceholderText('Email');
+    fireEvent.changeText(emailInput, 'user@example.com');
+
     // Type password
-    const passwordInput = getByPlaceholderText('Password')
-    fireEvent.changeText(passwordInput, 'secure123')
-    
+    const passwordInput = getByPlaceholderText('Password');
+    fireEvent.changeText(passwordInput, 'secure123');
+
     // Press signup
-    fireEvent.press(getByText('Sign Up'))
-    
+    fireEvent.press(getByText('Sign Up'));
+
     // Wait for dashboard to appear
     await waitFor(() => {
-      expect(getByText('Dashboard')).toBeTruthy()
-    })
-  })
-})
+      expect(getByText('Dashboard')).toBeTruthy();
+    });
+  });
+});
 ```
 
 **Scope**: Multiple components, partial user flows
@@ -151,27 +154,29 @@ Test complete user flows on actual devices/emulators:
 // signup.e2e.js (using Detox)
 describe('Signup Flow', () => {
   beforeAll(async () => {
-    await device.launchApp()
-  })
-  
+    await device.launchApp();
+  });
+
   it('should complete signup', async () => {
-    await element(by.id('emailInput')).typeText('user@example.com')
-    await element(by.id('passwordInput')).typeText('secure123')
-    await element(by.id('signupButton')).multiTap()
-    
-    await expect(element(by.text('Welcome!'))).toBeVisible()
-  })
-})
+    await element(by.id('emailInput')).typeText('user@example.com');
+    await element(by.id('passwordInput')).typeText('secure123');
+    await element(by.id('signupButton')).multiTap();
+
+    await expect(element(by.text('Welcome!'))).toBeVisible();
+  });
+});
 ```
 
 **Tools**: Detox (React Native optimized), Appium, Maestro
 
 **Use cases**:
+
 - Critical user paths (signup, login, payment)
 - Platform-specific features
 - Real device behavior
 
 **Trade-offs**:
+
 - Slow to run (emulator/device required)
 - Flaky (network, timing issues)
 - Expensive (time, infrastructure)
@@ -186,9 +191,9 @@ describe('Signup Flow', () => {
 jest.mock('@react-native-community/netinfo', () => ({
   useNetInfo: () => ({
     isConnected: true,
-    isInternetReachable: true
-  })
-}))
+    isInternetReachable: true,
+  }),
+}));
 ```
 
 ### Mock Async Storage
@@ -197,30 +202,30 @@ jest.mock('@react-native-community/netinfo', () => ({
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(() => Promise.resolve('value')),
   setItem: jest.fn(() => Promise.resolve()),
-  removeItem: jest.fn(() => Promise.resolve())
-}))
+  removeItem: jest.fn(() => Promise.resolve()),
+}));
 ```
 
 ### Mock API Calls
 
 ```javascript
 jest.mock('axios', () => ({
-  get: jest.fn(() => Promise.resolve({ data: { id: 1, name: 'John' } }))
-}))
+  get: jest.fn(() => Promise.resolve({ data: { id: 1, name: 'John' } })),
+}));
 ```
 
 ---
 
 ## Testing Best Practices
 
-| Practice | Benefit | Example |
-|----------|---------|---------|
-| **Test behavior, not implementation** | Tests survive refactoring | Query by text, not state |
-| **Arrange-Act-Assert** | Clear test structure | Setup, action, verification |
-| **One assertion per test** | Easier debugging | Each test checks one thing |
-| **Meaningful test names** | Self-documenting | "it should show error when email is invalid" |
-| **Mock external dependencies** | Tests run offline, fast | Mock API, storage, native modules |
-| **Clean up after tests** | No side effects | Unmount components, clear mocks |
+| Practice                              | Benefit                   | Example                                      |
+| ------------------------------------- | ------------------------- | -------------------------------------------- |
+| **Test behavior, not implementation** | Tests survive refactoring | Query by text, not state                     |
+| **Arrange-Act-Assert**                | Clear test structure      | Setup, action, verification                  |
+| **One assertion per test**            | Easier debugging          | Each test checks one thing                   |
+| **Meaningful test names**             | Self-documenting          | "it should show error when email is invalid" |
+| **Mock external dependencies**        | Tests run offline, fast   | Mock API, storage, native modules            |
+| **Clean up after tests**              | No side effects           | Unmount components, clear mocks              |
 
 ---
 
@@ -265,8 +270,7 @@ jobs:
 
 ## Next Steps
 
-- Master [Unit & Integration Testing](./unit-and-integration.md) in depth
-- Learn [End-to-End Testing](./e2e-testing.md) strategies
+- Explore [Navigation Testing](../navigation/basics.md) strategies
 - Explore [Debugging Tools](../debugging/basics.md) for test failures
 
 ---

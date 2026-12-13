@@ -9,6 +9,7 @@ React Native styling uses a Flexbox-based layout system that shares concepts wit
 ## Why It Matters
 
 Styling mistakes lead to:
+
 - **Unresponsive layouts**: Apps that look broken on different screen sizes
 - **Excessive re-renders**: Performance issues from inefficient style computation
 - **Platform inconsistencies**: Styles working on iOS but broken on Android
@@ -44,6 +45,7 @@ const styles = StyleSheet.create({
 ```
 
 **Benefits**:
+
 - **Compile-time validation**: Type checking for property names
 - **Performance**: Styles sent to native code once, reused
 - **Organization**: Centralized style definitions
@@ -59,16 +61,17 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   column: {
     flexDirection: 'column',
-    flex: 1
-  }
-})
+    flex: 1,
+  },
+});
 ```
 
 **Core Properties**:
+
 - `flex`: Proportional space distribution
 - `flexDirection`: 'row' or 'column' (default: column)
 - `justifyContent`: Main axis alignment (flex-start, center, space-between, etc.)
@@ -83,25 +86,28 @@ const styles = StyleSheet.create({
 Handle different screen sizes with:
 
 ```javascript
-import { useWindowDimensions, Platform } from 'react-native'
+import { useWindowDimensions, Platform } from 'react-native';
 
 function MyComponent() {
-  const { width, height } = useWindowDimensions()
-  
-  const isMobile = width < 500
-  
+  const { width, height } = useWindowDimensions();
+
+  const isMobile = width < 500;
+
   return (
-    <View style={{ 
-      padding: isMobile ? 10 : 20,
-      flex: isMobile ? 1 : 0.5
-    }}>
+    <View
+      style={{
+        padding: isMobile ? 10 : 20,
+        flex: isMobile ? 1 : 0.5,
+      }}
+    >
       {/* Content */}
     </View>
-  )
+  );
 }
 ```
 
 **Responsive Strategies**:
+
 1. **Percentage widths**: `width: '50%'` (responsive)
 2. **Flex**: `flex: 1` (proportional distribution)
 3. **Platform detection**: `Platform.select()` for platform-specific layouts
@@ -111,13 +117,13 @@ function MyComponent() {
 
 ## Styling Patterns & Best Practices
 
-| Pattern | Use Case | Example |
-|---------|----------|---------|
-| **Inline styles** | Quick one-off styles | `<View style={{ padding: 10 }} />` |
-| **StyleSheet.create()** | Reusable component styles | Centralized definitions (most common) |
-| **Dynamic styles** | Conditional styling | `style={isActive ? styles.active : styles.inactive}` |
-| **Platform.select()** | Platform-specific styles | Different padding for iOS/Android |
-| **Style composition** | Multiple style objects | `[styles.base, styles.variant]` |
+| Pattern                 | Use Case                  | Example                                              |
+| ----------------------- | ------------------------- | ---------------------------------------------------- |
+| **Inline styles**       | Quick one-off styles      | `<View style={{ padding: 10 }} />`                   |
+| **StyleSheet.create()** | Reusable component styles | Centralized definitions (most common)                |
+| **Dynamic styles**      | Conditional styling       | `style={isActive ? styles.active : styles.inactive}` |
+| **Platform.select()**   | Platform-specific styles  | Different padding for iOS/Android                    |
+| **Style composition**   | Multiple style objects    | `[styles.base, styles.variant]`                      |
 
 ---
 
@@ -148,15 +154,16 @@ Unlike web CSS, React Native requires explicit dimensions for some components:
 ```javascript
 const styles = StyleSheet.create({
   box: {
-    backgroundColor: '#ff0000',      // Hex
-    borderColor: 'rgba(0,0,0,0.5)',  // RGBA
-    color: 'blue',                    // Named colors
-    opacity: 0.8
-  }
-})
+    backgroundColor: '#ff0000', // Hex
+    borderColor: 'rgba(0,0,0,0.5)', // RGBA
+    color: 'blue', // Named colors
+    opacity: 0.8,
+  },
+});
 ```
 
 **Supported formats**:
+
 - Hex: `'#fff'`, `'#ffffff'`
 - RGB/RGBA: `'rgb(255,0,0)'`, `'rgba(0,0,0,0.5)'`
 - Named: `'red'`, `'blue'` (limited set)
@@ -168,12 +175,9 @@ const styles = StyleSheet.create({
 ```javascript
 const styles = StyleSheet.create({
   rotated: {
-    transform: [
-      { rotate: '45deg' },
-      { scaleX: 1.5 }
-    ]
-  }
-})
+    transform: [{ rotate: '45deg' }, { scaleX: 1.5 }],
+  },
+});
 ```
 
 **Common transforms**: rotate, scaleX, scaleY, translateX, translateY, skewX, skewY
@@ -183,19 +187,21 @@ const styles = StyleSheet.create({
 ## Safe Area Considerations
 
 ```javascript
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function MyScreen() {
-  const insets = useSafeAreaInsets()
-  
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={{ 
-      paddingTop: insets.top,
-      paddingBottom: insets.bottom
-    }}>
+    <View
+      style={{
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+      }}
+    >
       {/* Content */}
     </View>
-  )
+  );
 }
 ```
 
@@ -205,9 +211,8 @@ Always account for notches, home indicators, and gesture navigation bars.
 
 ## Next Steps
 
-- Master [Flexbox Layout System](./flexbox-layout.md) in depth
-- Learn [Responsive Design](./responsive-design.md) for multi-device support
-- Explore [Performance Optimization](../performance/basics.md) for efficient styling
+- Explore [Component Development](../components-and-apis/basics.md) with styling patterns
+- Master [Performance Optimization](../performance/basics.md) for efficient styling
 
 ---
 

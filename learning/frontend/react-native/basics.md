@@ -17,6 +17,7 @@ Building separate native applications for each platform (iOS, Android, Windows, 
 - **Desktop**: Platform-specific frameworks
 
 This fragmentation created:
+
 - **Code duplication**: Business logic implemented separately for each platform
 - **Skill multiplicity**: Teams needed expertise across multiple languages and ecosystems
 - **Maintenance burden**: Bug fixes and feature additions required coordinated efforts across codebases
@@ -86,6 +87,7 @@ React Native applications run JavaScript in a background thread while the UI ren
 ```
 
 This separation allows:
+
 - **Independent execution**: JavaScript doesn't block native UI rendering
 - **Platform access**: Call native APIs for camera, geolocation, etc.
 - **Custom native code**: Write Kotlin/Java or Swift modules when needed
@@ -101,6 +103,7 @@ React Native is a **framework**, not just a library. It provides:
 - **Development tooling**: Expo (recommended entry point), Metro bundler, debugging tools
 
 The framework handles the complexity of:
+
 - Platform abstraction (Android/iOS differences)
 - Performance optimization (list virtualization, rendering)
 - Native module bridging
@@ -109,12 +112,14 @@ The framework handles the complexity of:
 ### 5. Expo vs. Bare React Native
 
 **Expo** (recommended for most projects):
+
 - Managed service providing pre-built native code and development tools
 - Quick setup with Expo Go or expo-dev-client
 - 50+ pre-integrated modules (camera, notifications, storage, etc.)
 - Abstracted native complexity
 
 **Bare React Native**:
+
 - More control, write custom native modules
 - Required when Expo doesn't support your use case
 - Higher setup complexity and maintenance burden
@@ -177,16 +182,16 @@ MyApp/
 
 ## Key Differences from Web React
 
-| Aspect | Web React | React Native |
-|--------|-----------|--------------|
-| **Rendering** | HTML/CSS to DOM | Native components to platform UI |
-| **Styling** | CSS, inline styles, CSS-in-JS | StyleSheet API, inline styles |
-| **Navigation** | URL routing (React Router) | Native navigation (React Navigation) |
-| **Layout** | CSS Flexbox, Grid | Flexbox only (no CSS Grid) |
-| **Text Input** | `<input>` HTML element | `<TextInput>` component |
-| **Scroll View** | Native browser scrolling | `<ScrollView>` explicit component |
-| **Performance** | JavaScript UI rendering | Native UI rendering |
-| **Platform APIs** | Browser APIs (Fetch, Storage) | Native APIs (Camera, Contacts) |
+| Aspect            | Web React                     | React Native                         |
+| ----------------- | ----------------------------- | ------------------------------------ |
+| **Rendering**     | HTML/CSS to DOM               | Native components to platform UI     |
+| **Styling**       | CSS, inline styles, CSS-in-JS | StyleSheet API, inline styles        |
+| **Navigation**    | URL routing (React Router)    | Native navigation (React Navigation) |
+| **Layout**        | CSS Flexbox, Grid             | Flexbox only (no CSS Grid)           |
+| **Text Input**    | `<input>` HTML element        | `<TextInput>` component              |
+| **Scroll View**   | Native browser scrolling      | `<ScrollView>` explicit component    |
+| **Performance**   | JavaScript UI rendering       | Native UI rendering                  |
+| **Platform APIs** | Browser APIs (Fetch, Storage) | Native APIs (Camera, Contacts)       |
 
 ---
 

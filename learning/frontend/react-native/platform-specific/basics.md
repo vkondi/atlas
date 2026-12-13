@@ -9,6 +9,7 @@ React Native enables code sharing through JavaScript, but iOS and Android are fu
 ## Why It Matters
 
 Ignoring platform-specific development needs leads to:
+
 - **Features not working**: Platform APIs not exposed by React Native
 - **Poor native integration**: App doesn't use platform-native patterns
 - **Performance problems**: Generic solution slower than native
@@ -24,6 +25,7 @@ Building professional apps requires understanding and leveraging platform-specif
 **Use React Native APIs**: Most common use cases (UI, navigation, storage)
 
 **Use Custom Native Code when**:
+
 1. Feature not exposed by React Native (platform-specific APIs)
 2. Performance-critical code (better in native)
 3. Integrating third-party native libraries (SDKs)
@@ -49,18 +51,20 @@ Your React Native Code
 ### Native Module Structure
 
 **JavaScript Side**:
-```javascript
-import { NativeModules } from 'react-native'
 
-const { MyNativeModule } = NativeModules
+```javascript
+import { NativeModules } from 'react-native';
+
+const { MyNativeModule } = NativeModules;
 
 // Call native code
 MyNativeModule.fetchData()
-  .then(result => console.log(result))
-  .catch(error => console.error(error))
+  .then((result) => console.log(result))
+  .catch((error) => console.error(error));
 ```
 
 **Native Side** (Kotlin/Swift):
+
 - Implements JavaScript-exposed methods
 - Communicates back via promises or callbacks
 - Must serialize/deserialize data for bridge
@@ -79,7 +83,7 @@ import React
 
 @objc(MyNativeModule)
 class MyNativeModule: NSObject {
-  
+
   @objc(fetchData:withResolver:withRejecter:)
   func fetchData(
     _ options: NSDictionary,
@@ -95,16 +99,16 @@ class MyNativeModule: NSObject {
 
 ### Common iOS Use Cases
 
-| Feature | Library | Complexity |
-|---------|---------|-----------|
-| **Camera** | Vision, AVFoundation | Medium |
-| **Location** | CoreLocation | Medium |
-| **Calendar** | EventKit | Low |
-| **Contacts** | Contacts | Low |
-| **Background Fetch** | BackgroundTasks | High |
-| **Push Notifications** | UserNotifications | Medium |
-| **Health Data** | HealthKit | High |
-| **Biometric Auth** | LocalAuthentication | Medium |
+| Feature                | Library              | Complexity |
+| ---------------------- | -------------------- | ---------- |
+| **Camera**             | Vision, AVFoundation | Medium     |
+| **Location**           | CoreLocation         | Medium     |
+| **Calendar**           | EventKit             | Low        |
+| **Contacts**           | Contacts             | Low        |
+| **Background Fetch**   | BackgroundTasks      | High       |
+| **Push Notifications** | UserNotifications    | Medium     |
+| **Health Data**        | HealthKit            | High       |
+| **Biometric Auth**     | LocalAuthentication  | Medium     |
 
 ### Platform Considerations
 
@@ -147,16 +151,16 @@ class MyNativeModule(reactContext: ReactApplicationContext) :
 
 ### Common Android Use Cases
 
-| Feature | Library | Complexity |
-|---------|---------|-----------|
-| **Camera** | CameraX | Medium |
-| **Location** | Google Play Services | Medium |
-| **Calendar** | CalendarProvider | Low |
-| **Contacts** | ContactsProvider | Low |
-| **Background Work** | WorkManager | High |
-| **Push Notifications** | Firebase Cloud Messaging | Medium |
-| **Biometric Auth** | BiometricPrompt | Medium |
-| **NFC** | NFC Framework | High |
+| Feature                | Library                  | Complexity |
+| ---------------------- | ------------------------ | ---------- |
+| **Camera**             | CameraX                  | Medium     |
+| **Location**           | Google Play Services     | Medium     |
+| **Calendar**           | CalendarProvider         | Low        |
+| **Contacts**           | ContactsProvider         | Low        |
+| **Background Work**    | WorkManager              | High       |
+| **Push Notifications** | Firebase Cloud Messaging | Medium     |
+| **Biometric Auth**     | BiometricPrompt          | Medium     |
+| **NFC**                | NFC Framework            | High       |
 
 ### Platform Considerations
 
@@ -174,17 +178,17 @@ class MyNativeModule(reactContext: ReactApplicationContext) :
 ### Method 1: Platform Module
 
 ```javascript
-import { Platform } from 'react-native'
+import { Platform } from 'react-native';
 
 const getPlatformSpecificComponent = () => {
   if (Platform.OS === 'ios') {
-    return require('./components/iOS/CustomPicker').default
+    return require('./components/iOS/CustomPicker').default;
   } else {
-    return require('./components/android/CustomPicker').default
+    return require('./components/android/CustomPicker').default;
   }
-}
+};
 
-export default getPlatformSpecificComponent()
+export default getPlatformSpecificComponent();
 ```
 
 ### Method 2: File Extensions
@@ -205,10 +209,10 @@ const styles = StyleSheet.create({
   container: {
     paddingTop: Platform.select({
       ios: 20,
-      android: 10
-    })
-  }
-})
+      android: 10,
+    }),
+  },
+});
 ```
 
 ---
@@ -219,20 +223,20 @@ Coordinating code across platforms:
 
 ```javascript
 // utils/platformUtils.js
-import { Platform } from 'react-native'
+import { Platform } from 'react-native';
 
 export const getPlatformName = () => {
-  return Platform.OS === 'ios' ? 'iOS' : 'Android'
-}
+  return Platform.OS === 'ios' ? 'iOS' : 'Android';
+};
 
 export const getVersionCode = async () => {
-  const { NativeModules } = require('react-native')
+  const { NativeModules } = require('react-native');
   if (Platform.OS === 'ios') {
-    return await NativeModules.DeviceInfo.getIOSVersion()
+    return await NativeModules.DeviceInfo.getIOSVersion();
   } else {
-    return await NativeModules.DeviceInfo.getAndroidVersion()
+    return await NativeModules.DeviceInfo.getAndroidVersion();
   }
-}
+};
 ```
 
 ---
@@ -264,13 +268,13 @@ describe('MyNativeModule', () => {
   if (Platform.OS !== 'ios') {
     it.skip('iOS specific behavior', () => {
       // Test skipped on Android
-    })
+    });
   }
-  
+
   it('cross-platform behavior', () => {
     // Runs on all platforms
-  })
-})
+  });
+});
 ```
 
 ---
@@ -325,9 +329,8 @@ emulator -avd Pixel_6_API_30
 
 ## Next Steps
 
-- Deep dive into [iOS Development](./ios-development.md)
-- Explore [Android Development](./android-development.md)
-- Master [Native Module Integration](../components-and-apis/native-modules.md)
+- Explore [Component Development](../components-and-apis/basics.md) patterns
+- Master [Performance Considerations](../performance/basics.md) across platforms
 
 ---
 

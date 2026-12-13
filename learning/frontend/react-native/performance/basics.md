@@ -9,6 +9,7 @@ React Native apps run on devices with limited CPU, memory, and battery—vastly 
 ## Why It Matters
 
 Performance problems in React Native manifest as:
+
 - **Jank**: Frame drops during scrolling or animations (< 60 FPS)
 - **Slow startup**: App takes 5+ seconds to launch
 - **Memory bloat**: App crashes from out-of-memory errors
@@ -45,20 +46,24 @@ React Native rendering occurs in three phases:
 ### Common Rendering Bottlenecks
 
 **❌ Large lists with ScrollView**:
+
 ```javascript
 // Renders ALL 1000 items immediately—janky!
 <ScrollView>
-  {items.map(item => <Item data={item} key={item.id} />)}
+  {items.map((item) => (
+    <Item data={item} key={item.id} />
+  ))}
 </ScrollView>
 ```
 
 **✅ FlatList with virtualization**:
+
 ```javascript
 // Renders only visible items—smooth scrolling
 <FlatList
   data={items}
   renderItem={({ item }) => <Item data={item} />}
-  keyExtractor={item => item.id}
+  keyExtractor={(item) => item.id}
 />
 ```
 
@@ -67,6 +72,7 @@ React Native rendering occurs in three phases:
 ## Memory Management
 
 Mobile devices have limited RAM. Poor memory management leads to:
+
 - Out-of-memory crashes
 - Background app termination
 - Sluggish overall system performance
@@ -74,19 +80,21 @@ Mobile devices have limited RAM. Poor memory management leads to:
 ### Common Memory Leaks
 
 **❌ Event listener not cleaned up**:
+
 ```javascript
 useEffect(() => {
-  AppState.addEventListener('change', handler)
+  AppState.addEventListener('change', handler);
   // LEAK: Listener never removed
-}, [])
+}, []);
 
 useEffect(() => {
-  const subscription = AppState.addEventListener('change', handler)
-  return () => subscription.remove()  // ✅ Properly cleaned up
-}, [])
+  const subscription = AppState.addEventListener('change', handler);
+  return () => subscription.remove(); // ✅ Properly cleaned up
+}, []);
 ```
 
 **❌ Large images not released**:
+
 ```javascript
 // Image cached indefinitely
 <Image source={{ uri: 'https://huge-image.com/4k.jpg' }} />
@@ -112,17 +120,21 @@ The JavaScript thread runs your code. Blocking it = janky UI.
 ```javascript
 // Without memoization: Re-renders on every parent update
 function Item({ data, onPress }) {
-  return <TouchableOpacity onPress={onPress}>
-    <Text>{data.name}</Text>
-  </TouchableOpacity>
+  return (
+    <TouchableOpacity onPress={onPress}>
+      <Text>{data.name}</Text>
+    </TouchableOpacity>
+  );
 }
 
 // With memoization: Re-renders only if props change
 const Item = memo(function Item({ data, onPress }) {
-  return <TouchableOpacity onPress={onPress}>
-    <Text>{data.name}</Text>
-  </TouchableOpacity>
-})
+  return (
+    <TouchableOpacity onPress={onPress}>
+      <Text>{data.name}</Text>
+    </TouchableOpacity>
+  );
+});
 ```
 
 **2. useMemo: Memoize expensive computations**
@@ -130,8 +142,8 @@ const Item = memo(function Item({ data, onPress }) {
 ```javascript
 const expensiveResult = useMemo(() => {
   // This only runs if dependencies change
-  return computeExpensiveValue(data)
-}, [data])
+  return computeExpensiveValue(data);
+}, [data]);
 ```
 
 **3. useCallback: Memoize function references**
@@ -158,19 +170,19 @@ function MyList({ items }) {
     <FlatList
       data={items}
       renderItem={({ item }) => <ListItem data={item} />}
-      keyExtractor={item => item.id}
-      
+      keyExtractor={(item) => item.id}
+
       // Performance optimizations
-      initialNumToRender={10}           // Render 10 items initially
-      maxToRenderPerBatch={10}          // Batch size for rendering
-      updateCellsBatchingPeriod={50}    // Batch update frequency
-      onEndReachedThreshold={0.5}       // Load more when 50% from end
+      initialNumToRender={10} // Render 10 items initially
+      maxToRenderPerBatch={10} // Batch size for rendering
+      updateCellsBatchingPeriod={50} // Batch update frequency
+      onEndReachedThreshold={0.5} // Load more when 50% from end
       onEndReached={loadMore}
-      
-      removeClippedSubviews={true}      // Remove off-screen views
-      scrollEventThrottle={16}          // Throttle scroll events
+
+      removeClippedSubviews={true} // Remove off-screen views
+      scrollEventThrottle={16} // Throttle scroll events
     />
-  )
+  );
 }
 ```
 
@@ -184,12 +196,12 @@ Optimize app launch:
 // ❌ Heavy initialization in root component
 export default function App() {
   const [users, setUsers] = useState([])
-  
+
   useEffect(() => {
     // Loads entire user database on startup—slow!
     loadAllUsers().then(setUsers)
   }, [])
-  
+
   return <MainScreen users={users} />
 }
 
@@ -200,7 +212,7 @@ export default function App() {
 
 function MainScreen() {
   const [users, setUsers] = useState([])
-  
+
   useEffect(() => {
     // Only load users when screen mounts
     loadAllUsers().then(setUsers)
@@ -219,12 +231,12 @@ Use built-in profiling tools:
 // Shows rendering times for components
 
 // Performance API
-import { PerformanceObserver, performance } from 'perf_hooks'
+import { PerformanceObserver, performance } from 'perf_hooks';
 
-performance.mark('operation-start')
+performance.mark('operation-start');
 // ... operation ...
-performance.mark('operation-end')
-performance.measure('operation', 'operation-start', 'operation-end')
+performance.mark('operation-end');
+performance.measure('operation', 'operation-start', 'operation-end');
 ```
 
 ---
@@ -234,23 +246,23 @@ performance.measure('operation', 'operation-start', 'operation-end')
 ```javascript
 // ❌ Fetch data on every render
 function MyComponent() {
-  const [data, setData] = useState(null)
-  
+  const [data, setData] = useState(null);
+
   // Fetches repeatedly!
-  fetch('/api/data').then(setData)
-  
-  return <View>{data}</View>
+  fetch('/api/data').then(setData);
+
+  return <View>{data}</View>;
 }
 
 // ✅ Fetch only once
 function MyComponent() {
-  const [data, setData] = useState(null)
-  
+  const [data, setData] = useState(null);
+
   useEffect(() => {
-    fetch('/api/data').then(setData)
-  }, [])  // Empty dependency array: runs once
-  
-  return <View>{data}</View>
+    fetch('/api/data').then(setData);
+  }, []); // Empty dependency array: runs once
+
+  return <View>{data}</View>;
 }
 ```
 
@@ -282,9 +294,8 @@ function MyComponent() {
 
 ## Next Steps
 
-- Master [Optimization Techniques](./optimization-techniques.md) in depth
-- Learn [Memory Management](./memory-management.md) strategies
-- Explore [Debugging & Profiling](../debugging/basics.md) tools
+- Explore [Navigation Optimization](../navigation/basics.md) strategies
+- Learn [Debugging & Profiling](../debugging/basics.md) tools
 
 ---
 

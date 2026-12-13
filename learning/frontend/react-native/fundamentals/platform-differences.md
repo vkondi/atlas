@@ -9,6 +9,7 @@ React Native's "Learn once, write anywhere" philosophy doesn't mean "Write once,
 ## Why It Matters
 
 Ignoring platform differences leads to:
+
 - **Poor UX**: Apps that feel awkward or violate platform conventions
 - **Unexpected bugs**: Features working perfectly on iOS but failing on Android
 - **Performance issues**: Platform-specific limitations not accounted for
@@ -45,6 +46,7 @@ iOS favors **stack-based navigation** with clear hierarchy:
 ```
 
 **iOS Conventions**:
+
 - Back button at top-left (auto-generated)
 - Swipe gesture to go back (supported by default)
 - Modal sheets slide up from bottom
@@ -76,6 +78,7 @@ Android favors **drawer menus and bottom tab navigation**:
 ```
 
 **Android Conventions**:
+
 - Menu drawer (hamburger icon) or bottom tab navigation
 - Hardware back button navigates back
 - Full-screen modal behavior (sheets less common)
@@ -85,15 +88,15 @@ Android favors **drawer menus and bottom tab navigation**:
 
 ## Component Differences
 
-| Feature | iOS | Android | Notes |
-|---------|-----|---------|-------|
-| **Back Button** | Swipe gesture + visual back button | Hardware back button + visual button | Use `BackHandler` for custom behavior |
-| **Status Bar** | SafeArea accounting (notch, Dynamic Island) | Native status bar, gesture nav | Use `useSafeAreaInsets()` hook |
-| **Modals** | Sheet-style modals (swipe to close) | Full-screen dialogs | Animate differently per platform |
-| **Text Input** | iOS keyboard appearance predictable | Android shows/hides keyboard | Use `Keyboard.dismiss()` to control |
-| **Scroll Behavior** | Momentum scrolling (bouncy) | Snap to position (less bouncy) | Configure `decelerationRate` |
-| **Shadows** | `shadowColor`, `shadowOpacity` etc. | `elevation` property only | Use `Platform.select()` |
-| **Fonts** | System fonts (SF Pro) | Roboto, Material Design fonts | Load custom fonts carefully |
+| Feature             | iOS                                         | Android                              | Notes                                 |
+| ------------------- | ------------------------------------------- | ------------------------------------ | ------------------------------------- |
+| **Back Button**     | Swipe gesture + visual back button          | Hardware back button + visual button | Use `BackHandler` for custom behavior |
+| **Status Bar**      | SafeArea accounting (notch, Dynamic Island) | Native status bar, gesture nav       | Use `useSafeAreaInsets()` hook        |
+| **Modals**          | Sheet-style modals (swipe to close)         | Full-screen dialogs                  | Animate differently per platform      |
+| **Text Input**      | iOS keyboard appearance predictable         | Android shows/hides keyboard         | Use `Keyboard.dismiss()` to control   |
+| **Scroll Behavior** | Momentum scrolling (bouncy)                 | Snap to position (less bouncy)       | Configure `decelerationRate`          |
+| **Shadows**         | `shadowColor`, `shadowOpacity` etc.         | `elevation` property only            | Use `Platform.select()`               |
+| **Fonts**           | System fonts (SF Pro)                       | Roboto, Material Design fonts        | Load custom fonts carefully           |
 
 ---
 
@@ -102,10 +105,12 @@ Android favors **drawer menus and bottom tab navigation**:
 Use `Platform` module to conditionally render or style:
 
 ```javascript
-import { Platform, View, StyleSheet } from 'react-native'
+import { Platform, View, StyleSheet } from 'react-native';
 
 // Conditional rendering
-{Platform.OS === 'ios' && <SafeAreaView>{content}</SafeAreaView>}
+{
+  Platform.OS === 'ios' && <SafeAreaView>{content}</SafeAreaView>;
+}
 
 // Platform-specific styles
 const styles = StyleSheet.create({
@@ -114,17 +119,17 @@ const styles = StyleSheet.create({
     backgroundColor: Platform.select({
       ios: '#f5f5f5',
       android: '#fafafa',
-      default: '#fff'
-    })
-  }
-})
+      default: '#fff',
+    }),
+  },
+});
 
 // Platform-specific components
 const NavigationComponent = Platform.select({
   ios: () => StackNavigator,
   android: () => DrawerNavigator,
-  default: () => StackNavigator
-})()
+  default: () => StackNavigator,
+})();
 ```
 
 ---
@@ -148,6 +153,7 @@ const NavigationComponent = Platform.select({
 - **Jank**: Frame drops more noticeable on lower-end devices
 
 **Optimization Strategies**:
+
 - Test on **low-end Android devices** (they reveal performance issues first)
 - Use `FlatList` for large lists (platform-optimized virtualization)
 - Profile using native tools: Instruments (iOS), Android Profiler
@@ -160,23 +166,26 @@ const NavigationComponent = Platform.select({
 Different platforms have different usable screen areas:
 
 ```javascript
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function MyComponent() {
-  const insets = useSafeAreaInsets()
-  
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={{ 
-      paddingTop: insets.top,      // Accounts for notch, Dynamic Island
-      paddingBottom: insets.bottom  // Accounts for home indicator
-    }}>
+    <View
+      style={{
+        paddingTop: insets.top, // Accounts for notch, Dynamic Island
+        paddingBottom: insets.bottom, // Accounts for home indicator
+      }}
+    >
       Content here
     </View>
-  )
+  );
 }
 ```
 
 **Safe Area Needs**:
+
 - **iOS**: Notches (iPhone X+), Dynamic Island, home indicator
 - **Android**: Gesture navigation bars, cutouts, foldable devices
 
@@ -187,12 +196,12 @@ function MyComponent() {
 Keyboard behavior differs significantly:
 
 ```javascript
-import { Keyboard, View } from 'react-native'
+import { Keyboard, View } from 'react-native';
 
 function MyForm() {
   const handleDismiss = () => {
-    Keyboard.dismiss()
-  }
+    Keyboard.dismiss();
+  };
 
   return (
     <View>
@@ -201,11 +210,12 @@ function MyForm() {
       <TextInput />
       <Button onPress={handleDismiss} title="Dismiss" />
     </View>
-  )
+  );
 }
 ```
 
 **Configuration**:
+
 - **iOS**: Set `behavior` prop on `KeyboardAvoidingView`
 - **Android**: Controlled via `AndroidManifest.xml` → `windowSoftInputMode`
 
@@ -215,14 +225,14 @@ function MyForm() {
 
 ```javascript
 // iOS: Request permission when needed
-import { request, PERMISSIONS } from 'react-native-permissions'
+import { request, PERMISSIONS } from 'react-native-permissions';
 
-await request(PERMISSIONS.IOS.CAMERA)
+await request(PERMISSIONS.IOS.CAMERA);
 
 // Android: Declare in manifest + request at runtime
 // AndroidManifest.xml: <uses-permission android:name="android.permission.CAMERA" />
 // Then use same permission request API
-await request(PERMISSIONS.ANDROID.CAMERA)
+await request(PERMISSIONS.ANDROID.CAMERA);
 ```
 
 ---

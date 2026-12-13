@@ -1,89 +1,292 @@
 [⬅️ Back to Frontend Engineering](../../README.md)
 
-# React Hooks Mechanics
+# React Hooks: Mechanics & Rules
 
-React Hooks are functional entry points that allow developers to use state and other React features inside functional components. To write stable components, engineers must look beyond functional patterns and master how React preserves state indexes internally inside its memory tree.
+React Hooks are functional entry points that allow engineers to access state and lifecycle features inside functional components. To write stable, predictable components, you must understand how React internally manages hook state and the strict execution constraints required to maintain that state.
 
 ---
 
 ## Why It Matters
 
-JavaScript functions are ephemeral; they allocate variables on their stack during execution and discard them upon return. Because React components are plain JavaScript functions, they possess no native instance state memory. React solves this by binding hook variables directly to the internal **Fiber Tree**. Violating Hook execution constraints breaks this mapping, causing React to bind state to the wrong variables or throw runtime exceptions.
+JavaScript functions are ephemeral. When a function executes, local variables are allocated on the call stack and destroyed after the function returns. Because React components are plain JavaScript functions, they have no native instance memory. React solves this using the **Fiber Tree**, which maintains persistent state storage for each component instance. Violating hook execution rules breaks React's internal state mapping, causing state to bind to wrong variables or throwing runtime errors.
 
 ---
 
-## Core Concepts
+## The Fiber Tree & Hook Tracking
 
-### 1. The Fiber Linked List (`memoizedState`)
+### Fiber Nodes and memoizedState
 
-For every component instance rendered in the DOM, React maintains a corresponding **Fiber Node** in its memory graph. This Fiber node contains a property named `memoizedState`, which is configured as a singly linked list of hook records:
+For every component instance rendered in the DOM, React maintains a corresponding **Fiber Node**—a JavaScript object tracking that component's:
+
+- Props and state values
+- Lifecycle state
+- DOM node reference
+- Parent and child component links
+
+Attached to each Fiber is a singly-linked list called `memoizedState`, which stores hook records:
 
 ```
-  Fiber Node
-  [ memoizedState ] -------> [ Hook 1 (useState) ]
-                             [ state: 0          ]
-                             [ next ] ----------------> [ Hook 2 (useEffect) ]
-                                                        [ effect: fn, deps   ]
-                                                        [ next ] -------------> null
+Fiber Node
+  ├─ memoizedState:
+  │   ├─ Hook 1: { state: 0, setState: fn }
+  │   ├─ Hook 2: { effect: fn, deps: [...] }
+  │   └─ Hook 3: { current: null }
+  │
+  ├─ tag: 'FunctionComponent'
+  ├─ type: MyComponent
+  └─ child / return / sibling: (other fiber nodes)
 ```
 
-- **First Render**: React processes the component function. Every time it encounters a hook, it appends a new hook record object to the end of this linked list.
-- **Subsequent Renders**: React runs the function again. It resets an internal pointer to the head of the linked list. Every time a hook runs, React returns the state from the current hook record and advances the pointer to the next hook in the list.
+### Matching Hooks by Call Order
 
-### 2. The Rules of Hooks
+React matches hooks to state values **by traversing the linked list in call order**:
 
-Because React matches hooks by traversing a linked list sequentially, the **execution order of hooks must remain identical across every single render**. This leads to the two core rules of hooks:
-
-1. **Call Hooks at the Top Level**: Never call hooks inside loops, conditions, nested functions, or try/catch blocks.
-2. **Only Call Hooks from React Functions**: Call hooks solely from React functional components or custom hooks.
-
----
-
-## The Conditional Hook Pitfall
-
-A common mistake is placing a hook inside a conditional check:
+**First Render**:
 
 ```javascript
-// Anti-Pattern: Conditional execution shifts the hook list index!
-function UserProfile({ userId }) {
-  if (!userId) {
-    return <div>No user selected</div>;
-  }
-
-  // Hook is only called if userId is present
-  useEffect(() => {
-    fetchProfile(userId);
-  }, [userId]);
-
-  return <div>Profile Details</div>;
+function Counter() {
+  const [count, setCount] = useState(0);      // Hook 1: { state: 0 }
+  const [name, setName] = useState('Alice');  // Hook 2: { state: 'Alice' }
+  useEffect(() => {...}, []);                 // Hook 3: { effect: fn }
 }
 ```
 
-- **Why it fails**:
-  - If `userId` is missing on Render 1, the component returns early. The hook list is not created.
-  - If `userId` is provided on Render 2, the `useEffect` hook runs. React attempts to match the call to the first hook record in the linked list, finds nothing, shifts the pointer, and throws: _Rendered more hooks than during the previous render._
-- **Solution**: Always call the hook unconditionally, and place the conditional logic _inside_ the hook's callback:
+React creates three hook records in order: `[Hook1, Hook2, Hook3]`.
+
+**Second Render**:
+React resets a pointer to the head of the hook list and processes hooks in the same order:
+
+- `useState()` call 1 → returns Hook1 state
+- `useState()` call 2 → returns Hook2 state
+- `useEffect()` call 1 → returns Hook3 effect
+
+**If call order changes**, React returns state from the wrong hook record:
 
 ```javascript
-useEffect(() => {
-  if (!userId) return; // Correct: Condition is inside the effect
-  fetchProfile(userId);
-}, [userId]);
+// ❌ Anti-Pattern: Conditional hook
+function BadComponent({ showDetails }) {
+  if (showDetails) {
+    const [details, setDetails] = useState(''); // Hook 1? Hook 2?
+  }
+  const [title, setTitle] = useState('Title'); // Hook 1? Hook 2?
+}
+
+// Render 1 (showDetails = true):
+// Hooks called: [useState for details, useState for title]
+// Fiber: [Hook1=details, Hook2=title]
+
+// Render 2 (showDetails = false):
+// Hooks called: [useState for title] only
+// Fiber: [Hook1=details, Hook2=title] still there
+// React matches: useState() → Hook1 (details state) ← WRONG!
+// Error: Too many hooks
 ```
 
 ---
 
-## Real-World Production Learnings
+## The Rules of Hooks
 
-In a check-scanning validation workflow, form fields were generated dynamically from an API array using a loop. An engineer placed a custom state hook (`useFieldValidation`) inside the loop mapping function. When fields were updated, the validation states shifted from one input to its neighbor, validating wrong inputs. Tracing the bug revealed that because the field list size changed dynamically, the hook linked list index shifted. We resolved this by refactoring the hook logic out of the loop and grouping all validation states into a single unified parent state array.
+### Rule 1: Call Hooks at the Top Level
+
+**Never** call hooks inside:
+
+- Loops
+- Conditions or nested `if` blocks
+- Try/catch blocks
+- Event handlers
+- Nested functions
+
+```javascript
+// ✅ Correct
+function GoodComponent() {
+  const [count, setCount] = useState(0); // Top level
+  const [name, setName] = useState(''); // Top level
+
+  useEffect(() => {
+    // Conditional logic is INSIDE the effect, not around it
+    if (count > 0) {
+      setName(`Count: ${count}`);
+    }
+  }, [count]);
+
+  return <div onClick={() => setCount((c) => c + 1)}>...</div>;
+}
+```
+
+### Rule 2: Call Hooks from React Functions Only
+
+Hooks must be called from:
+
+- Functional components
+- Other custom hooks
+
+```javascript
+// ✅ Correct
+function MyComponent() {
+  const [state, setState] = useState(0);
+}
+
+function useCustom() {
+  const [state, setState] = useState(0);
+  return state;
+}
+
+// ❌ Wrong
+const utilityFunction = () => {
+  const [state, setState] = useState(0); // Error: Not a React function
+};
+
+setTimeout(() => {
+  const [state, setState] = useState(0); // Error: Not a React function
+}, 1000);
+```
+
+---
+
+## Common Pitfalls & Solutions
+
+### Pitfall 1: Conditional Hooks
+
+```javascript
+// ❌ Anti-Pattern
+function SearchUser({ query }) {
+  if (!query) {
+    return <div>Enter a search term</div>;
+  }
+
+  // Hook called conditionally!
+  useEffect(() => {
+    fetchUser(query);
+  }, [query]);
+}
+
+// ✅ Correct
+function SearchUser({ query }) {
+  useEffect(() => {
+    if (!query) return; // Conditional logic inside
+    fetchUser(query);
+  }, [query]);
+}
+```
+
+### Pitfall 2: Hooks in Event Handlers
+
+```javascript
+// ❌ Anti-Pattern
+function TodoItem({ todo }) {
+  function handleDelete() {
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    if (confirmDelete) deleteTodo(todo.id);
+  }
+}
+
+// ✅ Correct
+function TodoItem({ todo }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  function handleDelete() {
+    if (confirmDelete) deleteTodo(todo.id);
+  }
+}
+```
+
+### Pitfall 3: Hooks in Loops
+
+```javascript
+// ❌ Anti-Pattern
+function SearchResults({ filters }) {
+  filters.forEach((filter) => {
+    const [filterState, setFilterState] = useState(filter.value);
+  });
+}
+
+// ✅ Correct
+function SearchResults({ filters }) {
+  const [filterStates, setFilterStates] = useState(
+    filters.reduce((acc, f) => ({ ...acc, [f.id]: f.value }), {}),
+  );
+}
+```
+
+---
+
+## Real-World Production Bug
+
+In a user profile editor, displaying a tab picker component conditionally caused validation states to shift to wrong fields:
+
+```javascript
+// ❌ Buggy version
+function ProfileEditor({ showTabs }) {
+  if (showTabs) {
+    const [tabIndex, setTabIndex] = useState(0);
+  }
+  const [formData, setFormData] = useState({});
+  const [errors, setErrors] = useState({});
+}
+
+// When showTabs changed from true → false:
+// Hooks list shrank: [tabIndex state, formData, errors]
+// But formData expected to be Hook 2, now mapped to Hook 1 (tabIndex)
+// Result: formData contained tab index values!
+```
+
+**Fix**: Restructure to always call hooks unconditionally:
+
+```javascript
+// ✅ Fixed version
+function ProfileEditor({ showTabs }) {
+  const [tabIndex, setTabIndex] = useState(0);
+  const [formData, setFormData] = useState({});
+  const [errors, setErrors] = useState({});
+
+  return (
+    <div>
+      {showTabs && <TabPicker index={tabIndex} onChange={setTabIndex} />}
+      <FormFields data={formData} errors={errors} />
+    </div>
+  );
+}
+```
+
+---
+
+## Hook Dependency Arrays
+
+Dependency arrays control when hooks re-run:
+
+```javascript
+// No dependencies: Runs once on mount
+useEffect(() => { ... }, []);
+
+// With dependencies: Re-runs when any value changes
+useEffect(() => { ... }, [userId, sortBy]);
+
+// No array: Runs after EVERY render (usually wrong)
+useEffect(() => { ... });
+```
+
+**ESLint Rule**: The `exhaustive-deps` rule helps catch missing dependencies:
+
+```javascript
+// ⚠️ Warning: userId is used but not in dependencies
+useEffect(() => {
+  fetchUser(userId);
+}, []); // Should include userId!
+
+// ✅ Fixed
+useEffect(() => {
+  fetchUser(userId);
+}, [userId]);
+```
 
 ---
 
 ## Related Reading
 
 - [React Fundamentals](../basics.md)
-- [Core Rendering Mechanics](../fundamentals/basics.md)
 - [Standard React Hooks](./standard-hooks.md)
+- [Custom Hooks Patterns](./custom-hooks-patterns.md)
+- [Performance Optimization](../performance/basics.md)
 
 ---
 

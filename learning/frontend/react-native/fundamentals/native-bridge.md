@@ -9,6 +9,7 @@ The React Native Bridge is the communication layer between your JavaScript code 
 ## Why It Matters
 
 Improper bridge usage leads to:
+
 - **Janky animations**: Excessive bridge calls freeze the UI thread
 - **Memory leaks**: Keeping references across bridge boundaries without cleanup
 - **Race conditions**: Async bridge calls arriving out of order
@@ -76,11 +77,13 @@ func heavyComputation(_ num: NSNumber, resolver: RCTPromiseResolveBlock, rejecte
 ```
 
 **Advantages**:
+
 - Doesn't block UI thread
 - Allows batching multiple calls
 - Native work happens asynchronously
 
 **Trade-offs**:
+
 - Cannot guarantee execution order
 - Must handle race conditions (call B completes before call A, though A was called first)
 
@@ -101,11 +104,13 @@ fun getDeviceId(promise: Promise) {
 ```
 
 **When to use**:
+
 - Reading device identifiers
 - Accessing system information
 - Critical initialization
 
 **Avoid for**:
+
 - File I/O, network calls, computation
 - Anything that could block
 
@@ -126,6 +131,7 @@ state = 3  ─┘    sent to native
 ```
 
 **Batching Details**:
+
 - Automatic in React Native core
 - Occurs on both JS→Native and Native→JS directions
 - Improves performance by reducing serialization overhead
@@ -139,20 +145,19 @@ state = 3  ─┘    sent to native
 Call native code from JavaScript:
 
 ```javascript
-import { NativeModules } from 'react-native'
-const { MyNativeModule } = NativeModules
+import { NativeModules } from 'react-native';
+const { MyNativeModule } = NativeModules;
 
 // Method call
-MyNativeModule.doSomething(params)
-  .then(result => console.log(result))
+MyNativeModule.doSomething(params).then((result) => console.log(result));
 
 // Event listener
-const { MyNativeEventEmitter } = NativeModules
+const { MyNativeEventEmitter } = NativeModules;
 const subscription = MyNativeEventEmitter.addListener('MyEvent', (data) => {
-  console.log('Event received:', data)
-})
+  console.log('Event received:', data);
+});
 
-subscription.remove() // Clean up
+subscription.remove(); // Clean up
 ```
 
 ### Native Events
@@ -160,15 +165,15 @@ subscription.remove() // Clean up
 Listen for native events (device rotation, app state, etc.):
 
 ```javascript
-import { AppState, DeviceEventEmitter } from 'react-native'
+import { AppState, DeviceEventEmitter } from 'react-native';
 
 // App lifecycle events
-const subscription = AppState.addEventListener('change', handleAppStateChange)
+const subscription = AppState.addEventListener('change', handleAppStateChange);
 
 // Custom native events
 DeviceEventEmitter.addListener('CustomEvent', (data) => {
-  console.log(data)
-})
+  console.log(data);
+});
 ```
 
 ---
@@ -180,7 +185,7 @@ DeviceEventEmitter.addListener('CustomEvent', (data) => {
 ```javascript
 // BAD: Calls bridge 100 times
 for (let i = 0; i < 100; i++) {
-  NativeModules.Logger.log(`Item ${i}`)
+  NativeModules.Logger.log(`Item ${i}`);
 }
 ```
 
@@ -188,11 +193,11 @@ for (let i = 0; i < 100; i++) {
 
 ```javascript
 // GOOD: Single bridge call
-const logs = []
+const logs = [];
 for (let i = 0; i < 100; i++) {
-  logs.push(`Item ${i}`)
+  logs.push(`Item ${i}`);
 }
-NativeModules.Logger.logBatch(logs)
+NativeModules.Logger.logBatch(logs);
 ```
 
 ---
@@ -212,12 +217,12 @@ Built-in debugger shows bridge message flow:
 ### Manual Logging
 
 ```javascript
-import { NativeModules } from 'react-native'
+import { NativeModules } from 'react-native';
 
-console.log('Calling bridge...')
+console.log('Calling bridge...');
 NativeModules.MyModule.doSomething()
-  .then(result => console.log('Bridge returned:', result))
-  .catch(error => console.error('Bridge error:', error))
+  .then((result) => console.log('Bridge returned:', result))
+  .catch((error) => console.error('Bridge error:', error));
 ```
 
 ---
@@ -235,7 +240,6 @@ NativeModules.MyModule.doSomething()
 ## Next Steps
 
 - Understand [Platform Differences & Considerations](./platform-differences.md)
-- Explore [Native Modules](../components-and-apis/native-modules.md) to write custom native code
 - Master [Performance Optimization](../performance/basics.md) for efficient bridge usage
 
 ---

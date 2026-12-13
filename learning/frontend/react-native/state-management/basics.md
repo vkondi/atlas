@@ -9,6 +9,7 @@ State management in React Native follows React principles but with important mob
 ## Why It Matters
 
 Poor state management in mobile apps leads to:
+
 - **Memory leaks**: Subscriptions persisting after app backgrounding
 - **Data loss**: State evaporating when app closes
 - **Synchronization issues**: UI out of sync with persistent storage
@@ -24,20 +25,17 @@ Effective state management balances **in-memory performance** with **persistent 
 For simple, component-scoped state:
 
 ```javascript
-import { useState } from 'react'
+import { useState } from 'react';
 
 function Counter() {
-  const [count, setCount] = useState(0)
-  
+  const [count, setCount] = useState(0);
+
   return (
     <>
       <Text>{count}</Text>
-      <Button
-        title="Increment"
-        onPress={() => setCount(count + 1)}
-      />
+      <Button title="Increment" onPress={() => setCount(count + 1)} />
     </>
-  )
+  );
 }
 ```
 
@@ -52,24 +50,24 @@ function Counter() {
 Share state across component tree:
 
 ```javascript
-import { createContext, useState } from 'react'
+import { createContext, useState } from 'react';
 
-const AuthContext = createContext()
+const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  
+  const [user, setUser] = useState(null);
+
   return (
     <AuthContext.Provider value={{ user, setUser }}>
       {children}
     </AuthContext.Provider>
-  )
+  );
 }
 
 // Use in components
 function Profile() {
-  const { user } = useContext(AuthContext)
-  return <Text>{user?.name}</Text>
+  const { user } = useContext(AuthContext);
+  return <Text>{user?.name}</Text>;
 }
 ```
 
@@ -85,22 +83,23 @@ For complex apps, use libraries like Redux, Zustand, or MobX:
 
 ```javascript
 // Zustand example (simpler than Redux)
-import { create } from 'zustand'
+import { create } from 'zustand';
 
 const useAuthStore = create((set) => ({
   user: null,
   login: (userData) => set({ user: userData }),
-  logout: () => set({ user: null })
-}))
+  logout: () => set({ user: null }),
+}));
 
 // Use in components
 function Profile() {
-  const user = useAuthStore((state) => state.user)
-  return <Text>{user?.name}</Text>
+  const user = useAuthStore((state) => state.user);
+  return <Text>{user?.name}</Text>;
 }
 ```
 
 **Benefits**:
+
 - Centralized state management
 - Predictable state updates
 - Time-travel debugging
@@ -113,22 +112,22 @@ function Profile() {
 React Native state doesn't survive app restart. Use `AsyncStorage` for persistence:
 
 ```javascript
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 async function saveUser(user) {
   try {
-    await AsyncStorage.setItem('user', JSON.stringify(user))
+    await AsyncStorage.setItem('user', JSON.stringify(user));
   } catch (error) {
-    console.error('Storage error:', error)
+    console.error('Storage error:', error);
   }
 }
 
 async function loadUser() {
   try {
-    const user = await AsyncStorage.getItem('user')
-    return user ? JSON.parse(user) : null
+    const user = await AsyncStorage.getItem('user');
+    return user ? JSON.parse(user) : null;
   } catch (error) {
-    console.error('Storage error:', error)
+    console.error('Storage error:', error);
   }
 }
 ```
@@ -138,28 +137,28 @@ async function loadUser() {
 ```javascript
 const useAuthStore = create((set) => ({
   user: null,
-  
+
   loadUser: async () => {
-    const user = await loadUser()
-    set({ user })
+    const user = await loadUser();
+    set({ user });
   },
-  
+
   loginUser: async (credentials) => {
-    const user = await api.login(credentials)
-    await saveUser(user)
-    set({ user })
+    const user = await api.login(credentials);
+    await saveUser(user);
+    set({ user });
   },
-  
+
   logout: async () => {
-    await AsyncStorage.removeItem('user')
-    set({ user: null })
-  }
-}))
+    await AsyncStorage.removeItem('user');
+    set({ user: null });
+  },
+}));
 
 // Load persisted state on app start
 useEffect(() => {
-  useAuthStore.getState().loadUser()
-}, [])
+  useAuthStore.getState().loadUser();
+}, []);
 ```
 
 ---
@@ -169,29 +168,33 @@ useEffect(() => {
 Handle state during app backgrounding/termination:
 
 ```javascript
-import { useEffect } from 'react'
-import { AppState } from 'react-native'
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 function MyComponent() {
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', handleAppStateChange)
-    
-    return () => subscription.remove()
-  }, [])
-  
+    const subscription = AppState.addEventListener(
+      'change',
+      handleAppStateChange,
+    );
+
+    return () => subscription.remove();
+  }, []);
+
   const handleAppStateChange = (nextAppState) => {
     if (nextAppState === 'background') {
       // Save state before backgrounding
-      saveAppState()
+      saveAppState();
     } else if (nextAppState === 'active') {
       // Refresh state when returning to foreground
-      loadAppState()
+      loadAppState();
     }
-  }
+  };
 }
 ```
 
 **App states**:
+
 - `'active'`: App is running in foreground
 - `'background'`: App is backgrounded but not terminated
 - `'inactive'`: App is transitioning between states
@@ -203,20 +206,16 @@ function MyComponent() {
 Handle network unavailability gracefully:
 
 ```javascript
-import { useNetInfo } from '@react-native-community/netinfo'
+import { useNetInfo } from '@react-native-community/netinfo';
 
 function MyComponent() {
-  const netInfo = useNetInfo()
-  
+  const netInfo = useNetInfo();
+
   if (netInfo.isConnected === false) {
-    return <Text>You are offline</Text>
+    return <Text>You are offline</Text>;
   }
-  
-  return (
-    <View>
-      {/* Show data, with indicators for sync status */}
-    </View>
-  )
+
+  return <View>{/* Show data, with indicators for sync status */}</View>;
 }
 ```
 
@@ -238,21 +237,20 @@ function MyComponent() {
 
 ## Common State Patterns
 
-| Pattern | Purpose | Example |
-|---------|---------|---------|
-| **Optimistic Updates** | Show change immediately, sync later | Like button, quick feedback |
-| **Pagination** | Load more data on scroll | Load next 20 items on demand |
-| **Caching** | Avoid re-fetching | Cache API responses with TTL |
-| **Queue Management** | Handle offline changes | Store pending requests, sync when online |
-| **Race Condition Prevention** | Cancel old requests | Use AbortController for fetch |
+| Pattern                       | Purpose                             | Example                                  |
+| ----------------------------- | ----------------------------------- | ---------------------------------------- |
+| **Optimistic Updates**        | Show change immediately, sync later | Like button, quick feedback              |
+| **Pagination**                | Load more data on scroll            | Load next 20 items on demand             |
+| **Caching**                   | Avoid re-fetching                   | Cache API responses with TTL             |
+| **Queue Management**          | Handle offline changes              | Store pending requests, sync when online |
+| **Race Condition Prevention** | Cancel old requests                 | Use AbortController for fetch            |
 
 ---
 
 ## Next Steps
 
-- Master [Context API in React Native](./context-api.md)
-- Explore [External State Libraries](./external-state-managers.md)
-- Learn [Performance Optimization](../performance/basics.md) for efficient state updates
+- Master [Performance implications](../performance/basics.md) of different state solutions
+- Explore [Navigation with state management](../navigation/basics.md)
 
 ---
 

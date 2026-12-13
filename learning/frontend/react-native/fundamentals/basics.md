@@ -14,6 +14,7 @@ Many developers approaching React Native from web backgrounds make incorrect ass
 - **Reality**: The bridge between JavaScript and native code introduces distinct architectural patterns and performance considerations
 
 Understanding the bridge, platform differences, and threading model prevents:
+
 - Performance bottlenecks from excessive bridge calls
 - Platform-specific bugs that only appear in production
 - Incorrect mental models when debugging
@@ -75,6 +76,7 @@ The bridge marshals data between JavaScript and native code:
 ### Layer 3: Platform APIs
 
 Actual platform-specific implementations:
+
 - iOS uses UIView/SwiftUI primitives
 - Android uses android.view.View primitives
 - Device APIs (camera, geolocation, contacts) are platform-specific
@@ -85,11 +87,11 @@ Actual platform-specific implementations:
 
 React Native uses multiple threads strategically:
 
-| Thread | Purpose | Responsibilities |
-|--------|---------|------------------|
-| **UI Thread** | Main platform thread | Rendering native components, layout calculations, handling user interactions |
-| **JavaScript Thread** | App logic execution | Running your React components, state changes, event callbacks |
-| **Native Thread** | Async operations | Network requests, file I/O, expensive computations |
+| Thread                | Purpose              | Responsibilities                                                             |
+| --------------------- | -------------------- | ---------------------------------------------------------------------------- |
+| **UI Thread**         | Main platform thread | Rendering native components, layout calculations, handling user interactions |
+| **JavaScript Thread** | App logic execution  | Running your React components, state changes, event callbacks                |
+| **Native Thread**     | Async operations     | Network requests, file I/O, expensive computations                           |
 
 **Critical Rule**: The UI thread is sacred. Never block it.
 
@@ -108,6 +110,7 @@ User Interaction (tap, scroll)
 ```
 
 This threading model means:
+
 - **Smooth UI**: Platform animations and touch handling happen on the UI thread independently
 - **Responsiveness**: JavaScript work doesn't freeze the UI
 - **Challenge**: Coordinating state across threads requires care
@@ -122,11 +125,12 @@ The React Native Bridge converts data between JavaScript objects and platform-na
 // JavaScript side
 NativeModules.MyModule.fetchUserData({
   userId: 123,
-  includeDetails: true
-})
+  includeDetails: true,
+});
 ```
 
 The bridge:
+
 1. **Serializes** JavaScript object → JSON/platform format
 2. **Sends** data to native thread
 3. **Executes** native code (Kotlin/Swift)
@@ -144,6 +148,7 @@ NativeModules.MyModule.fetchUserData({...})
 ```
 
 **Performance Implications**:
+
 - Bridge calls have overhead (serialization, threading)
 - Excessive bridge calls = janky UI
 - Batching updates reduces overhead
@@ -181,6 +186,7 @@ React Native follows React's rendering model with native-specific optimizations:
 ```
 
 **Optimization Strategies**:
+
 - **Memoization**: Prevent unnecessary re-renders
 - **Virtualization**: Render only visible items in lists
 - **Layout flattening**: Remove unnecessary view hierarchy

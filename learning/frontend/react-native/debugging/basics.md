@@ -9,6 +9,7 @@ React Native debugging differs significantly from web development. You're dealin
 ## Why It Matters
 
 Debugging React Native effectively prevents:
+
 - **Hidden state**: Confusion about what's happening in the bridge
 - **Platform-specific crashes**: Bugs only visible on certain devices
 - **Network issues**: Hard to diagnose without proper tools
@@ -36,6 +37,7 @@ npm start
 ```
 
 **Features**:
+
 - **Console**: View logs, run JavaScript commands
 - **React Components Inspector**: Inspect component hierarchy, props, state
 - **Profiler**: Measure component render times
@@ -48,9 +50,9 @@ npm start
 ### Console Logging
 
 ```javascript
-console.log('Simple message')
-console.warn('Warning message')
-console.error('Error message')
+console.log('Simple message');
+console.warn('Warning message');
+console.error('Error message');
 ```
 
 **Visible in**: DevTools console, Xcode console (iOS), Android Studio logcat
@@ -58,28 +60,34 @@ console.error('Error message')
 ### Conditional Logging
 
 ```javascript
-const DEBUG = __DEV__  // true in development, false in production
+const DEBUG = __DEV__; // true in development, false in production
 
 if (DEBUG) {
-  console.log('Debug info:', state)
+  console.log('Debug info:', state);
 }
 
 // Or use a debug library
-import Debug from 'debug'
-const debug = Debug('app:auth')
+import Debug from 'debug';
+const debug = Debug('app:auth');
 
-debug('User logged in:', user)
+debug('User logged in:', user);
 ```
 
 ### Structured Logging
 
 ```javascript
-console.log(JSON.stringify({
-  level: 'info',
-  event: 'user_login',
-  userId: 123,
-  timestamp: new Date().toISOString()
-}, null, 2))
+console.log(
+  JSON.stringify(
+    {
+      level: 'info',
+      event: 'user_login',
+      userId: 123,
+      timestamp: new Date().toISOString(),
+    },
+    null,
+    2,
+  ),
+);
 ```
 
 ---
@@ -100,6 +108,7 @@ Dev Menu Options:
 ```
 
 **Useful options**:
+
 - **Reload**: Restart app without losing state
 - **Show Perf Monitor**: Monitor FPS, RAM, bridge messages
 - **Show Inspector**: Tap elements to inspect
@@ -113,8 +122,8 @@ Dev Menu Options:
 ```javascript
 // Set breakpoint by opening DevTools and clicking line number
 function handlePress() {
-  debugger  // Execution pauses here when DevTools open
-  console.log('User pressed button')
+  debugger; // Execution pauses here when DevTools open
+  console.log('User pressed button');
 }
 ```
 
@@ -135,18 +144,18 @@ Inspect React component tree:
 ### Performance Monitoring
 
 ```javascript
-import { PerformanceObserver, performance } from 'perf_hooks'
+import { PerformanceObserver, performance } from 'perf_hooks';
 
 function measureOperation() {
-  performance.mark('operation-start')
-  
+  performance.mark('operation-start');
+
   // ... operation ...
-  
-  performance.mark('operation-end')
-  performance.measure('operation', 'operation-start', 'operation-end')
-  
-  const measure = performance.getEntriesByName('operation')[0]
-  console.log(`Operation took ${measure.duration}ms`)
+
+  performance.mark('operation-end');
+  performance.measure('operation', 'operation-start', 'operation-end');
+
+  const measure = performance.getEntriesByName('operation')[0];
+  console.log(`Operation took ${measure.duration}ms`);
 }
 ```
 
@@ -183,33 +192,34 @@ adb logcat | grep "ReactNative"
 
 ```javascript
 // Use Flipper (desktop app) for network inspection
-import Flipper from 'react-native-flipper'
+import Flipper from 'react-native-flipper';
 
 if (__DEV__) {
   const initFlipper = async () => {
-    await require('react-native-flipper').initClient()
-  }
-  
-  initFlipper()
+    await require('react-native-flipper').initClient();
+  };
+
+  initFlipper();
 }
 ```
 
 ### Manual Network Logging
 
 ```javascript
-const originalFetch = fetch
-global.fetch = function(...args) {
-  console.log('FETCH:', args[0])
-  return originalFetch.apply(this, args)
-    .then(response => {
-      console.log('RESPONSE:', response.status)
-      return response
+const originalFetch = fetch;
+global.fetch = function (...args) {
+  console.log('FETCH:', args[0]);
+  return originalFetch
+    .apply(this, args)
+    .then((response) => {
+      console.log('RESPONSE:', response.status);
+      return response;
     })
-    .catch(error => {
-      console.error('FETCH ERROR:', error)
-      throw error
-    })
-}
+    .catch((error) => {
+      console.error('FETCH ERROR:', error);
+      throw error;
+    });
+};
 ```
 
 ---
@@ -219,6 +229,7 @@ global.fetch = function(...args) {
 ### Scenario: Component not rendering
 
 **Check**:
+
 1. Is component mounted? Use DevTools Inspector
 2. Are props correct? Log props in component
 3. Is JSX valid? Check console for syntax errors
@@ -226,47 +237,49 @@ global.fetch = function(...args) {
 
 ```javascript
 function MyComponent({ visible, data }) {
-  console.log('MyComponent render:', { visible, data })
-  
+  console.log('MyComponent render:', { visible, data });
+
   if (!visible) {
-    console.log('Not rendering: visible is false')
-    return null
+    console.log('Not rendering: visible is false');
+    return null;
   }
-  
+
   if (!data) {
-    console.log('Not rendering: data is falsy')
-    return null
+    console.log('Not rendering: data is falsy');
+    return null;
   }
-  
-  return <Text>{data.name}</Text>
+
+  return <Text>{data.name}</Text>;
 }
 ```
 
 ### Scenario: State not updating
 
 **Check**:
+
 1. Is setState being called? Add log before setState
 2. Is dependency array correct? Check useEffect dependencies
 3. Is state being mutated directly? (Causes setState to skip)
 4. Is render triggered? Add log at component start
 
 ```javascript
-const [state, setState] = useState(0)
+const [state, setState] = useState(0);
 
 useEffect(() => {
-  console.log('useEffect running, dependencies: []')
-  setState(prev => {
-    console.log('setState called, new value:', prev + 1)
-    return prev + 1
-  })
-}, [])  // Check this!
+  console.log('useEffect running, dependencies: []');
+  setState((prev) => {
+    console.log('setState called, new value:', prev + 1);
+    return prev + 1;
+  });
+}, []); // Check this!
 
-console.log('Render: state =', state)
+console.log('Render: state =', state);
 ```
 
 ### Scenario: Infinite loop
 
 **Check**:
+
 1. Missing dependency array? useEffect runs every render
 2. Setting parent state from child? Causes parent re-render, child re-render, infinite cycle
 3. Event handler triggering state? Creates update loop
@@ -274,13 +287,13 @@ console.log('Render: state =', state)
 ```javascript
 // ❌ Infinite loop: useEffect has no dependency array
 useEffect(() => {
-  setState(prev => prev + 1)
-})  // Runs after every render!
+  setState((prev) => prev + 1);
+}); // Runs after every render!
 
 // ✅ Fixed: Dependency array prevents loop
 useEffect(() => {
-  setState(prev => prev + 1)
-}, [])  // Runs once on mount
+  setState((prev) => prev + 1);
+}, []); // Runs once on mount
 ```
 
 ---
@@ -304,13 +317,13 @@ Debug on physical devices:
 
 ## Debugging Tools
 
-| Tool | Purpose | Platform |
-|------|---------|----------|
-| **React DevTools** | Component inspection | All |
-| **Flipper** | Network, logs, database | All |
-| **Xcode** | Native iOS debugging | iOS only |
-| **Android Studio** | Native Android debugging | Android only |
-| **react-native-debugger** | Standalone debugger | All |
+| Tool                      | Purpose                  | Platform     |
+| ------------------------- | ------------------------ | ------------ |
+| **React DevTools**        | Component inspection     | All          |
+| **Flipper**               | Network, logs, database  | All          |
+| **Xcode**                 | Native iOS debugging     | iOS only     |
+| **Android Studio**        | Native Android debugging | Android only |
+| **react-native-debugger** | Standalone debugger      | All          |
 
 ---
 
@@ -327,9 +340,8 @@ Debug on physical devices:
 
 ## Next Steps
 
-- Master [Dev Menu & DevTools](./dev-menu-and-tools.md) features
-- Learn [Advanced Debugging Techniques](./advanced-debugging.md)
-- Explore [Performance Profiling](../performance/basics.md)
+- Explore [Navigation debugging](../navigation/basics.md) techniques
+- Learn [Performance monitoring](../performance/basics.md) strategies
 
 ---
 

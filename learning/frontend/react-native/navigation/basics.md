@@ -9,6 +9,7 @@ Navigation is how users move through your app. React Native doesn't prescribe a 
 ## Why It Matters
 
 Poor navigation architecture leads to:
+
 - **State loss**: Going back loses UI state
 - **Deep link failures**: Can't share specific app screens
 - **Platform inconsistencies**: Back button behaves differently on iOS/Android
@@ -32,10 +33,10 @@ Home → Details → Options (back goes: Options → Details → Home)
 **Common use**: Main app flow with hierarchical screens
 
 ```javascript
-import { NavigationContainer } from '@react-navigation/native'
-import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-const Stack = createNativeStackNavigator()
+const Stack = createNativeStackNavigator();
 
 function App() {
   return (
@@ -45,7 +46,7 @@ function App() {
         <Stack.Screen name="Details" component={DetailsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
-  )
+  );
 }
 ```
 
@@ -64,9 +65,9 @@ Bottom tabs for different sections:
 **Common use**: Main sections (Home, Search, Profile)
 
 ```javascript
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
-const Tab = createBottomTabNavigator()
+const Tab = createBottomTabNavigator();
 
 function App() {
   return (
@@ -77,7 +78,7 @@ function App() {
         <Tab.Screen name="Profile" component={ProfileScreen} />
       </Tab.Navigator>
     </NavigationContainer>
-  )
+  );
 }
 ```
 
@@ -93,9 +94,9 @@ Slide-out menu (common on Android):
 ```
 
 ```javascript
-import { createDrawerNavigator } from '@react-navigation/drawer'
+import { createDrawerNavigator } from '@react-navigation/drawer';
 
-const Drawer = createDrawerNavigator()
+const Drawer = createDrawerNavigator();
 
 function App() {
   return (
@@ -105,7 +106,7 @@ function App() {
         <Drawer.Screen name="Settings" component={SettingsScreen} />
       </Drawer.Navigator>
     </NavigationContainer>
-  )
+  );
 }
 ```
 
@@ -120,12 +121,12 @@ function HomeStack() {
       <Stack.Group>
         <Stack.Screen name="Home" component={HomeScreen} />
       </Stack.Group>
-      
+
       <Stack.Group screenOptions={{ presentation: 'modal' }}>
         <Stack.Screen name="Signup" component={SignupScreen} />
       </Stack.Group>
     </Stack.Navigator>
-  )
+  );
 }
 ```
 
@@ -141,13 +142,13 @@ Pass data between screens:
 // Push to Details with parameters
 navigation.navigate('Details', {
   userId: 123,
-  userName: 'John'
-})
+  userName: 'John',
+});
 
 // In Details screen, access parameters
 function DetailsScreen({ route }) {
-  const { userId, userName } = route.params
-  return <Text>{userName}</Text>
+  const { userId, userName } = route.params;
+  return <Text>{userName}</Text>;
 }
 ```
 
@@ -162,17 +163,15 @@ const linking = {
     screens: {
       Home: '',
       Details: 'details/:id',
-      Signup: 'auth/signup'
-    }
-  }
-}
+      Signup: 'auth/signup',
+    },
+  },
+};
 
 function App() {
   return (
-    <NavigationContainer linking={linking}>
-      {/* ... */}
-    </NavigationContainer>
-  )
+    <NavigationContainer linking={linking}>{/* ... */}</NavigationContainer>
+  );
 }
 
 // Now can navigate via:
@@ -188,11 +187,11 @@ Listen for navigation lifecycle events:
 useEffect(() => {
   const unsubscribe = navigation.addListener('focus', () => {
     // Screen came into focus (e.g., returned from another screen)
-    refreshData()
-  })
-  
-  return unsubscribe
-}, [navigation])
+    refreshData();
+  });
+
+  return unsubscribe;
+}, [navigation]);
 ```
 
 ---
@@ -209,13 +208,13 @@ useEffect(() => {
 
 ## Common Navigation Patterns
 
-| Pattern | Use Case | Example |
-|---------|----------|---------|
-| **Auth Flow** | Login → Home after authentication | Conditional navigator |
-| **Tab + Stack** | Tabs with navigable screens | Each tab is a Stack |
-| **Modal Overlay** | Dialog/signup form | Modal in Stack |
-| **Deep Links** | Share specific screens | URL scheme handling |
-| **Conditional Routes** | Show different flows | isLoggedIn ? HomeStack : AuthStack |
+| Pattern                | Use Case                          | Example                            |
+| ---------------------- | --------------------------------- | ---------------------------------- |
+| **Auth Flow**          | Login → Home after authentication | Conditional navigator              |
+| **Tab + Stack**        | Tabs with navigable screens       | Each tab is a Stack                |
+| **Modal Overlay**      | Dialog/signup form                | Modal in Stack                     |
+| **Deep Links**         | Share specific screens            | URL scheme handling                |
+| **Conditional Routes** | Show different flows              | isLoggedIn ? HomeStack : AuthStack |
 
 ---
 
@@ -248,31 +247,31 @@ const Stack = createNativeStackNavigator()
 Save and restore navigation state:
 
 ```javascript
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 function App() {
-  const [initialState, setInitialState] = useState()
-  
+  const [initialState, setInitialState] = useState();
+
   useEffect(() => {
     // Restore navigation state from storage
-    AsyncStorage.getItem('navigationState').then(state => {
-      setInitialState(state ? JSON.parse(state) : undefined)
-    })
-  }, [])
-  
-  if (initialState === undefined) return null
-  
+    AsyncStorage.getItem('navigationState').then((state) => {
+      setInitialState(state ? JSON.parse(state) : undefined);
+    });
+  }, []);
+
+  if (initialState === undefined) return null;
+
   return (
     <NavigationContainer
       initialState={initialState}
       onStateChange={(state) => {
         // Save navigation state
-        AsyncStorage.setItem('navigationState', JSON.stringify(state))
+        AsyncStorage.setItem('navigationState', JSON.stringify(state));
       }}
     >
       {/* ... */}
     </NavigationContainer>
-  )
+  );
 }
 ```
 
@@ -280,7 +279,7 @@ function App() {
 
 ## Next Steps
 
-- Master [React Navigation Library](./react-navigation.md) in depth
+- Master [Navigation patterns in depth](./basics.md)
 - Explore [Platform-Specific Navigation](../platform-specific/basics.md)
 - Learn [State Management](../state-management/basics.md) with navigation
 
