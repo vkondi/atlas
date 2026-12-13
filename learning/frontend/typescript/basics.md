@@ -1,36 +1,53 @@
 [⬅️ Back to Frontend Engineering](../README.md)
 
-# TypeScript Foundations
+# TypeScript Essentials: Type System Foundations
 
-TypeScript is a strongly typed superset of JavaScript that compiles down to clean, plain JavaScript. Rather than acting as a separate runtime, TypeScript introduces a static type layer that validates code correctness during compile-time, acting as a guard rail for complex codebases.
+TypeScript adds static type checking to JavaScript, catching errors before runtime. Types are stripped during compilation—TypeScript is a development tool, not a runtime.
 
 ---
 
 ## Why It Matters
 
-JavaScript is dynamically typed, meaning type-related bugs (like accessing properties on `undefined`) are only caught during execution. TypeScript intercepts these errors before they reach production, documents code contracts, and enables precise IDE navigation, autocompletion, and safe refactoring.
+Dynamic typing in JavaScript allows runtime errors to reach production. A missing property access, incorrect function parameters, or mismatched API response shapes cause application crashes. TypeScript prevents these at edit time, provides IDE autocompletion, and enables safe refactoring.
 
 ---
 
-## Core Concepts
+## Compilation & Type Erasure
 
-### 1. Compile-Time Type Erasure
+TypeScript compilation process:
 
-TypeScript does not exist at runtime. When the TypeScript compiler (`tsc`) processes files:
+1. **Parse** source files
+2. **Type-check** against type rules
+3. **Emit** plain JavaScript (all type info stripped)
+4. **Output** runs in browser/Node without TypeScript
 
-1. It validates the codebase against type rules and interfaces.
-2. It compiles the source, stripping away all types, interfaces, generics, type guards, and annotations.
-3. It emits plain JavaScript.
+**Critical**: TypeScript types don't exist at runtime. You cannot use types for runtime validation.
 
-> [!WARNING]
-> Because of **type erasure**, you cannot use TypeScript types to validate runtime payloads (like API responses or user form submissions). TypeScript types are purely static checks. For runtime validation, you must use validation libraries like JSON Schema/AJV or Zod.
+```typescript
+// TypeScript source
+interface User {
+  id: number;
+  name: string;
+}
 
-### 2. Structural Typing vs. Nominal Typing
+function greet(user: User) {
+  console.log(`Hello ${user.name}`);
+}
 
-TypeScript uses a **structural type system** (often referred to as static duck typing), whereas languages like Java or C# use **nominal typing**:
+// Compiled JavaScript (types erased)
+function greet(user) {
+  console.log(`Hello ${user.name}`);
+}
 
-- **Nominal Typing**: Class compatibility is determined by explicit declarations and class names.
-- **Structural Typing**: Class/object compatibility is determined solely by the _shape_ of the properties:
+// At runtime, greet({}) doesn't error (no type checking)
+// Use validation library (Zod, AJV) for runtime validation
+```
+
+---
+
+## Structural vs. Nominal Typing
+
+TypeScript uses **structural typing**: compatibility is determined by shape, not name.
 
 ```typescript
 interface Point {
@@ -38,70 +55,256 @@ interface Point {
   y: number;
 }
 
-class Coordinates {
+class Coordinate {
   constructor(
     public x: number,
     public y: number,
   ) {}
 }
 
-function plot(p: Point) {
-  return `${p.x}, ${p.y}`;
-}
+function plot(p: Point) {}
 
-// Structurally compatible, even though Coordinates does not implement Point explicitly
-plot(new Coordinates(10, 20));
+plot(new Coordinate(10, 20)); // ✅ Works (structurally compatible)
+// Even though Coordinate doesn't explicitly implement Point
 ```
 
-### 3. Type Inference
-
-The TypeScript compiler is designed to infer types automatically based on values and control flow:
-
-```typescript
-let name = 'John'; // Inferred as string
-// name = 42; // Error: Type 'number' is not assignable to 'string'
-```
-
-Avoid redundant type annotations (e.g., `const age: number = 25`) where the compiler can cleanly infer the type. Save annotations for function signatures, class members, and complex custom object definitions.
-
-### 4. Compiler Configuration: Strict Mode
-
-The `tsconfig.json` file configures compilation rules. For safety, always enable:
-
-- `"strict": true`: Activates a suite of type-checking behaviors.
-- `"noImplicitAny": true`: Raises errors on expressions where type is inferred as `any`.
-- `"strictNullChecks": true`: Prevents calling methods or reading properties on null/undefined, separating null and undefined values from standard datatypes.
+Contrast with Java (nominal): requires explicit `implements` declarations.
 
 ---
 
-## Type Narrowing: `any` vs. `unknown`
+## Type Inference
 
-- **`any`**: Turns off type-checking completely. Using `any` spreads unsafe code across your repository.
-- **`unknown`**: Represents a value whose type is not yet verified (e.g., raw API responses). You cannot access properties on `unknown` until you narrow its type using Type Guards:
+TypeScript infers types automatically from values and control flow:
 
 ```typescript
-function processPayload(data: unknown) {
-  // Narrowing using typeof type guard
-  if (typeof data === 'object' && data !== null && 'id' in data) {
-    // TypeScript now knows 'data' is an object containing 'id'
-    console.log((data as any).id); // Safer lookup
+let x = 42; // Inferred: number
+let y = 'hello'; // Inferred: string
+let z = [1, 2, 3]; // Inferred: number[]
+
+// Avoid redundant annotations:
+// ❌ const age: number = 25;  (inference sufficient)
+// ✅ const age = 25;          (let TS infer)
+
+// Use annotations for clarity:
+// ✅ function add(a: number, b: number): number { ... }
+// ✅ const users: User[] = [];  (empty array needs type)
+```
+
+---
+
+## Primitive Types
+
+```typescript
+let str: string = 'hello';
+let num: number = 42;
+let bool: boolean = true;
+let undef: undefined = undefined;
+let nil: null = null;
+let sym: symbol = Symbol('id');
+let big: bigint = 100n;
+
+// Never: impossible type (unreachable code)
+function throwError(): never {
+  throw new Error();
+}
+
+// Unknown: type-safe "any" (must narrow before use)
+function process(data: unknown) {
+  if (typeof data === 'string') {
+    console.log(data.toUpperCase()); // ✅ Narrowed to string
+  }
+}
+
+// Any: unsafe (disables type checking, avoid!)
+let anything: any = 'hello';
+anything.nonexistentMethod(); // ✅ Allowed (but wrong at runtime)
+```
+
+---
+
+## Arrays & Tuples
+
+```typescript
+let nums: number[] = [1, 2, 3];
+let strs: Array<string> = ['a', 'b', 'c'];
+
+// Tuple: fixed length, specific types at each position
+let tuple: [string, number] = ['hello', 42];
+let tuple2: [string, number, ...string[]] = ['hello', 42, 'extra', 'items'];
+
+// Readonly variants
+let roArray: readonly string[] = ['a', 'b'];
+let roTuple: readonly [number, string] = [1, 'one'];
+// roArray.push('c'); // ❌ Error
+```
+
+---
+
+## Union & Intersection Types
+
+**Union**: Value is one of several types
+
+```typescript
+type Status = 'pending' | 'success' | 'error';
+type ID = string | number;
+
+function processStatus(status: Status) {
+  if (status === 'success') {
+    // Type narrowed to literal 'success'
+  }
+}
+```
+
+**Intersection**: Value satisfies all types
+
+```typescript
+interface Dog {
+  bark(): void;
+}
+
+interface Cat {
+  meow(): void;
+}
+
+type Pet = Dog & Cat;
+const pet: Pet = {
+  bark() {
+    console.log('Woof');
+  },
+  meow() {
+    console.log('Meow');
+  },
+};
+```
+
+---
+
+## Type Guards & Narrowing
+
+Control flow narrows types automatically:
+
+```typescript
+function process(value: string | number) {
+  if (typeof value === 'string') {
+    console.log(value.toUpperCase()); // ✅ Narrowed to string
+  } else {
+    console.log(value.toFixed(2)); // ✅ Narrowed to number
+  }
+}
+
+// Custom type guard function
+function isUser(obj: unknown): obj is User {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'id' in obj &&
+    'name' in obj &&
+    typeof (obj as any).id === 'number' &&
+    typeof (obj as any).name === 'string'
+  );
+}
+
+function greetUser(data: unknown) {
+  if (isUser(data)) {
+    console.log(`Hello ${data.name}`); // ✅ Type-safe
   }
 }
 ```
 
 ---
 
-## Real-World Production Learnings
+## Compiler Configuration (tsconfig.json)
 
-In an online payment integration, our client API typed a status field as `type Status = 'success' | 'failed'`. The backend team updated the status responses to include a third state `'pending'`. Because TypeScript interfaces are erased during build-time, our compiled client code silently accepted the `'pending'` string at runtime, bypassing our UI error checks and causing the app to freeze. We resolved this by integrating runtime schema validation (Zod/JSON Schema) to verify incoming payloads before casting them to TypeScript types.
+Always enable strict mode:
+
+```json
+{
+  "compilerOptions": {
+    "strict": true, // Enable all strict checks
+    "noImplicitAny": true, // Error on implicit any
+    "strictNullChecks": true, // null/undefined separate from other types
+    "strictFunctionTypes": true, // Strict function parameter checking
+    "useUnknownInCatchVariables": true, // catch variables as unknown
+    "skipLibCheck": true, // Skip type checking of declaration files
+    "resolveJsonModule": true, // Import JSON files
+    "moduleResolution": "bundler" // Modern module resolution
+  }
+}
+```
+
+---
+
+## Common Mistakes
+
+```typescript
+// ❌ Using any (defeats type safety)
+function process(data: any) {
+  return data.nonexistent.method(); // No error until runtime!
+}
+
+// ✅ Use unknown (requires narrowing)
+function process(data: unknown) {
+  if (typeof data === 'object' && data !== null) {
+    // Safe narrowing
+  }
+}
+
+// ❌ Type pollution in React
+function MyComponent(props: any) {}
+
+// ✅ Explicit props type
+interface MyProps {
+  title: string;
+  onClick: () => void;
+}
+function MyComponent(props: MyProps) {}
+```
+
+---
+
+## Best Practices
+
+- ✅ Enable strict mode in tsconfig
+- ✅ Use inference when possible (less verbosity)
+- ✅ Annotate function signatures (input/output contracts)
+- ✅ Use discriminated unions for state
+- ✅ Use type guards for runtime validation
+- ✅ Avoid `any` (use `unknown` instead)
+- ❌ Don't annotate obvious types
+- ❌ Don't rely on types for runtime validation
+- ❌ Don't use type assertions (`as`) to suppress errors
+
+---
+
+## Real-World Production Bug
+
+**Problem**: Payment API changed response status from `'success' | 'failed'` to `'success' | 'failed' | 'pending'`. TypeScript types erased at compile time, so runtime code accepted new state silently, breaking UI logic.
+
+**Solution**: Runtime validation with Zod:
+
+```typescript
+import { z } from 'zod';
+
+const PaymentSchema = z.object({
+  status: z.enum(['success', 'failed', 'pending']),
+  amount: z.number(),
+});
+
+type Payment = z.infer<typeof PaymentSchema>;
+
+async function processPayment(response: unknown) {
+  const payment = PaymentSchema.parse(response); // Validates at runtime!
+  // Now safe to use payment.status (TS error if 'pending' not handled)
+}
+```
 
 ---
 
 ## Related Reading
 
 - [Advanced Types](./advanced-types.md)
-- [JavaScript Basics](../javascript/basics.md)
-- [JSON Schema Validation](../../databases/data-modeling/json-schema-validation.md)
+- [Generics](./generics.md)
+- [Utility Types](./utility-types.md)
 
 ---
 

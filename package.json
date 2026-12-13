@@ -7,8 +7,9 @@
     "lint": "markdownlint **/*.md",
     "link-check": "node scripts/link-check.js",
     "validate-blogs": "node scripts/validate-blog.js",
+    "validate-badges": "node scripts/validate-duplicate-badges.js",
     "prepare": "husky",
-    "validate": "yarn format && yarn lint && yarn link-check && yarn validate-blogs"
+    "validate": "yarn format && yarn lint && yarn link-check && yarn validate-blogs && yarn validate-badges"
   },
   "devDependencies": {
     "husky": "^9.1.7",

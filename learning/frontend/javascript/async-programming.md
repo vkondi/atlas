@@ -1,96 +1,192 @@
 [⬅️ Back to Frontend Engineering](../README.md)
 
-# Asynchronous JavaScript
+# Asynchronous Programming Patterns
 
-Asynchronous programming is the collection of structures and APIs JavaScript uses to manage operations that complete in the future—such as network fetches, filesystem access, or timer-deferred computations—without stalling the synchronous execution main thread.
+Asynchronous programming manages operations that complete in the future (network requests, timers, file I/O) without blocking the main thread. Modern JavaScript provides multiple tools: Promises, async/await, AbortController, and streaming APIs.
 
 ---
 
 ## Why It Matters
 
-Virtually all modern web integrations are asynchronous. Failing to manage async operations correctly causes race conditions, memory leaks from dangling handles, unhandled promise rejections, and stale UI states where slow network updates overwrite newer user requests.
+Virtually all modern applications are asynchronous. Mishandling async operations causes:
+
+- **Race conditions**: Stale data overwrites fresh requests
+- **Memory leaks**: Dangling promises preventing garbage collection
+- **Unhandled rejections**: Silent failures going unnoticed
+- **Stale UI**: Slower requests completing after newer ones
 
 ---
 
-## Core Concepts
+## Promises: The Foundation
 
-### 1. Promises
-
-A `Promise` is a proxy representing the eventual completion (or failure) of an asynchronous action. A Promise exists in one of three mutually exclusive states:
-
-- `pending`: Initial state; the operation has not finished.
-- `fulfilled`: Operation completed successfully, yielding a result value.
-- `rejected`: Operation failed, yielding an error/reason.
-
-Once a Promise is settled (either resolved or rejected), its state is **immutable** and cannot transition again.
-
-> [!NOTE]
-> The executor function body of a Promise constructor runs **synchronously** immediately upon creation. Only the `.then()`, `.catch()`, or `.finally()` callbacks are deferred and placed in the Microtask queue.
-
-### 2. Async/Await
-
-Introduced in ES2017, `async/await` is syntactic sugar built over Promises:
-
-- An `async` function always wraps its return value in a resolved Promise.
-- The `await` keyword pauses the execution of the surrounding `async` function. The thread yields control back to the Event Loop, allowing other tasks to execute. Once the awaited Promise settles, the remainder of the function resumes as a microtask.
+A `Promise` is a proxy for an eventual result of an asynchronous operation. Three states:
 
 ```javascript
-// Chained Promises
-fetchUser()
-  .then((user) => fetchSettings(user.id))
-  .then((settings) => applySettings(settings))
-  .catch((err) => handle(err));
+const promise = new Promise((resolve, reject) => {
+  // Executor runs synchronously immediately
+  setTimeout(() => {
+    resolve('success'); // Transitions to fulfilled
+    // reject('error');  // Can only transition once
+  }, 1000);
+});
 
-// Imperative Async/Await
-async function init() {
+// pending → fulfilled
+promise
+  .then((result) => console.log(result)) // Runs when resolved
+  .catch((error) => console.error(error)) // Runs when rejected
+  .finally(() => console.log('done')); // Runs in both cases
+```
+
+**Key Point**: Only `.then()`, `.catch()`, `.finally()` are deferred to the **Microtask Queue**. The executor runs immediately.
+
+---
+
+## Async/Await: Syntactic Sugar
+
+Async/await makes Promises feel synchronous but doesn't block the thread:
+
+```javascript
+// Before (Promise chains)
+function fetchUser() {
+  return fetch('/api/user')
+    .then((res) => res.json())
+    .then((user) => fetchPosts(user.id))
+    .then((posts) => ({ user, posts }))
+    .catch((err) => console.error(err));
+}
+
+// After (async/await)
+async function fetchUser() {
   try {
-    const user = await fetchUser();
-    const settings = await fetchSettings(user.id);
-    await applySettings(settings);
+    const userRes = await fetch('/api/user');
+    const user = await userRes.json();
+
+    const postsRes = await fetch(`/api/posts?userId=${user.id}`);
+    const posts = await postsRes.json();
+
+    return { user, posts };
   } catch (err) {
-    handle(err);
+    console.error(err);
   }
 }
 ```
 
-### 3. Concurrency Utilities
+**How it works**:
 
-When managing multiple concurrent asynchronous requests, choose the correct coordination utility:
-
-| Method                 | Resolution Rule                                                          | Rejection Rule                                     | Primary Use Case                                                               |
-| :--------------------- | :----------------------------------------------------------------------- | :------------------------------------------------- | :----------------------------------------------------------------------------- |
-| `Promise.all()`        | Resolves when **all** settle successfully.                               | Rejects immediately if **any** reject (fail-fast). | Fetching dependent configuration parameters.                                   |
-| `Promise.allSettled()` | Resolves when **all** resolve or reject, returning an array of outcomes. | **Never rejects**.                                 | Running independent tracking updates where individual failures are acceptable. |
-| `Promise.race()`       | Settles as soon as the **first** promise resolves or rejects.            | Rejects if the first settler rejects.              | Setting up timeout wrappers on network calls.                                  |
-| `Promise.any()`        | Resolves as soon as the **first** promise resolves.                      | Rejects only if **all** reject.                    | Fetching identical assets from mirrored CDNs.                                  |
+- `async` function always returns a Promise
+- `await` pauses execution, yields to event loop, resumes when Promise settles
+- Makes code feel imperative while remaining non-blocking
 
 ---
 
-## Preventing UI Race Conditions with AbortController
+## Concurrency Utilities: Promise Combinators
 
-A common bug in search fields occurs when a user types rapidly. Multiple network requests are sent. If Request 1 takes longer to return than Request 2, Request 1's stale response will overwrite Request 2's fresh data. Use `AbortController` to cancel obsolete fetches:
+| Method                 | Behavior                                                      | Use Case                                        |
+| ---------------------- | ------------------------------------------------------------- | ----------------------------------------------- |
+| `Promise.all()`        | Resolves when **all** succeed. Fails if **any** reject        | Multiple dependent requests (all-or-nothing)    |
+| `Promise.allSettled()` | Resolves when **all** finish (success or fail). Never rejects | Independent requests (track results separately) |
+| `Promise.race()`       | Settles with first result (resolve or reject)                 | Timeout patterns                                |
+| `Promise.any()`        | Resolves with first success. Rejects if **all** fail          | Fallback patterns (CDN mirrors)                 |
+
+### Examples
 
 ```javascript
-let activeController = null;
+// All: Fetch user data, settings, and notifications together
+async function loadDashboard(userId) {
+  try {
+    const [user, settings, notifications] = await Promise.all([
+      fetch(`/api/users/${userId}`).then((r) => r.json()),
+      fetch(`/api/settings/${userId}`).then((r) => r.json()),
+      fetch(`/api/notifications/${userId}`).then((r) => r.json()),
+    ]);
+    return { user, settings, notifications };
+  } catch (err) {
+    // If ANY fail, entire call fails
+    throw new Error('Dashboard load failed: ' + err.message);
+  }
+}
 
-async function performSearch(query) {
-  // Cancel the previous fetch if it's still running
-  if (activeController) {
-    activeController.abort();
+// AllSettled: Track all results independently
+async function trackEvents(events) {
+  const results = await Promise.allSettled(
+    events.map((event) => sendToAnalytics(event)),
+  );
+
+  // All requests completed (some may have failed)
+  results.forEach((result, i) => {
+    if (result.status === 'fulfilled') {
+      console.log(`Event ${i} sent successfully`);
+    } else {
+      console.warn(`Event ${i} failed:`, result.reason);
+    }
+  });
+}
+
+// Race: Timeout wrapper
+async function fetchWithTimeout(url, timeoutMs) {
+  return Promise.race([
+    fetch(url).then((r) => r.json()),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Timeout')), timeoutMs),
+    ),
+  ]);
+}
+
+// Any: Try multiple CDN mirrors
+async function fetchFromCDN(assetPath) {
+  return Promise.any([
+    fetch(`https://cdn1.example.com/${assetPath}`),
+    fetch(`https://cdn2.example.com/${assetPath}`),
+    fetch(`https://cdn3.example.com/${assetPath}`),
+  ]);
+}
+```
+
+---
+
+## Race Conditions: The AbortController Pattern
+
+**Problem**: Rapid user input (search, filter) sends multiple requests. Slower requests finish after faster ones, overwriting fresh data.
+
+```javascript
+// ❌ Anti-Pattern: Race condition
+async function search(query) {
+  const res = await fetch(`/api/search?q=${query}`);
+  const results = await res.json();
+  setSearchResults(results); // Stale data overwrites fresh!
+}
+
+// User types 'a' → Request 1 starts
+// User types 'ab' → Request 2 starts
+// Request 2 completes: setSearchResults(results for 'ab')
+// Request 1 completes (slow): setSearchResults(results for 'a') ← WRONG!
+```
+
+**Solution**: Abort previous requests
+
+```javascript
+// ✅ Correct: Abort obsolete requests
+let abortController = null;
+
+async function search(query) {
+  // Cancel previous search
+  if (abortController) {
+    abortController.abort();
   }
 
-  activeController = new AbortController();
-  const { signal } = activeController;
+  abortController = new AbortController();
 
   try {
-    const response = await fetch(`/api/search?q=${query}`, { signal });
-    const data = await response.json();
-    updateUI(data);
+    const res = await fetch(`/api/search?q=${query}`, {
+      signal: abortController.signal,
+    });
+    const results = await res.json();
+    setSearchResults(results);
   } catch (err) {
     if (err.name === 'AbortError') {
-      console.log('Search request aborted.'); // Safe, ignored exception
+      console.log('Search aborted (user entered new query)');
     } else {
-      handleError(err);
+      console.error('Search failed:', err);
     }
   }
 }
@@ -98,17 +194,119 @@ async function performSearch(query) {
 
 ---
 
-## Real-World Production Learnings
+## Promise.withResolvers() (ES2024)
 
-In an enterprise banking dashboard, users navigating through rapid account switches were seeing incorrect transactions. If a user switched from Account A to Account B, and the fetch request for Account A returned late, the UI rendered Account A's transactions under Account B's header. Implementing an `AbortController` token inside our network service layer to cancel the previous fetch on every account transition resolved the data discrepancy.
+New convenience method to avoid nested Promise constructors:
+
+```javascript
+// Before (awkward)
+let resolve, reject;
+const promise = new Promise((res, rej) => {
+  resolve = res;
+  reject = rej;
+});
+
+// After (clean)
+const { promise, resolve, reject } = Promise.withResolvers();
+
+setTimeout(() => resolve('done'), 1000);
+```
+
+---
+
+## Streaming APIs for Large Responses
+
+For large file downloads or streaming data, `Response.body.getReader()` avoids loading entire response into memory:
+
+```javascript
+async function downloadLargeFile(url) {
+  const response = await fetch(url);
+  const reader = response.body.getReader();
+  const chunks = [];
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+
+      // Report progress
+      const totalBytes = response.headers.get('content-length');
+      const receivedBytes = chunks.reduce(
+        (sum, chunk) => sum + chunk.length,
+        0,
+      );
+      console.log(
+        `Downloaded: ${((receivedBytes / totalBytes) * 100).toFixed(1)}%`,
+      );
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+```
+
+---
+
+## Real-World Production Bug Fix
+
+**Problem**: Banking dashboard showed wrong account transactions when users rapidly switched accounts.
+
+**Root Cause**: User switched from Account A to Account B. Request for A was slow. By the time it returned, the UI displayed B's data, but the fetch response overwrote it with A's data.
+
+**Solution**:
+
+```javascript
+class AccountService {
+  constructor() {
+    this.abortController = null;
+  }
+
+  async loadAccount(accountId) {
+    // Abort any in-flight request for different account
+    if (this.abortController) {
+      this.abortController.abort();
+    }
+
+    this.abortController = new AbortController();
+
+    try {
+      const res = await fetch(`/api/accounts/${accountId}`, {
+        signal: this.abortController.signal,
+      });
+      return await res.json();
+    } catch (err) {
+      if (err.name !== 'AbortError') throw err;
+      // Abort is expected when switching accounts
+    }
+  }
+}
+
+// Usage: Switching to Account B automatically aborts Account A request
+await accountService.loadAccount('account-b');
+```
+
+---
+
+## Best Practices
+
+- ✅ Always handle `.catch()` or use try/catch with async/await
+- ✅ Use `AbortController` for cancellable operations
+- ✅ Use `Promise.all()` when all results are needed
+- ✅ Use `Promise.allSettled()` when tracking independent results
+- ✅ Avoid callback chains deeper than 2-3 levels (use async/await)
+- ✅ Clean up promises in cleanup functions (React useEffect return)
+- ❌ Don't forget to handle rejected promises (causes unhandled rejection)
+- ❌ Don't nest async operations unnecessarily (use `await` in sequence)
+- ❌ Don't swallow errors with empty `.catch(() => {})`
 
 ---
 
 ## Related Reading
 
 - [The Event Loop](./event-loop.md)
-- [React Hook: Effects & Data Fetching](../react/hooks/use-effect-data-fetching.md)
-- [Unit Testing Mocking Strategies](../../testing/unit-testing/mocking-strategies.md)
+- [React Effects & Data Fetching](../react/hooks/use-effect-data-fetching.md)
+- [Closures & Scoping](./closures.md)
 
 ---
 
