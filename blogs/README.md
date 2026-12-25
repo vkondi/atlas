@@ -54,6 +54,7 @@ Insights into modern frontend architecture, React features, and developer toolin
 - [Frontend 2025: Make It Fast, Keep It Simple](./Frontend_2025_Make_It_Fast_Keep_It_Simple.md)
 - [I Think We Can Finally Stop Writing UseEffect For Data Fetching](./I_think_we_can_finally_stop_writing_useEffect_for_data_fetching.md)
 - [Meta Frameworks Are Taking Over Frontend (And Most Devs Don't Even Notice)](./Meta_Frameworks_Are_Taking_Over_Frontend_And_Most_Devs_Dont_Even_Notice.md)
+- [React Compiler: Is Manual Memoization Becoming a Thing of the Past?](./React-Compiler-Is-Manual-Memoization-Becoming-a-Thing-of-the-Past.md)
 - [React Interviews: The Skills That REALLY Matter](./React_Interviews_The_Skills_That_REALLY_Matter.md)
 - [What's New in React 19: A Beginner's Guide to the Latest Features](./Whats_New_in_React_19_A_Beginners_Guide_to_the_Latest_Features.md)
 
