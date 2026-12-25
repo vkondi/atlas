@@ -85,6 +85,7 @@ Exploring how the browser processes, renders, and displays web pages.
 Real-world experiences on shipping software and structured planning for career growth.
 
 - [I Published My First npm CLI Tool](./I_Published_My_First_npm_CLI_Tool.md)
+- [Product Thinking. Product Engineering.](./Product-Thinking-Product-Engineering.md)
 - [Your Job Isnt Gone Relax](./Your_Job_Isnt_Gone_Relax.md)
 - [Your Next Role Planned With Clarity](./Your_Next_Role_Planned_With_Clarity.md)
 
