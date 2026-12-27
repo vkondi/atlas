@@ -1,111 +1,346 @@
 [⬅️ Back to Frontend Engineering](../README.md)
 
-# Utility Types
+# Utility Types: Type Transformations
 
-Utility Types are built-in type transformers provided globally by TypeScript. They operate on existing types to create variations—such as making properties optional, selecting specific fields, or extracting function parameters—without manually redefining shapes.
+Utility types are built-in TypeScript tools that transform existing types into new shapes. They prevent manual duplication and keep type definitions in sync.
 
 ---
 
 ## Why It Matters
 
-As codebases scale, duplicating object interfaces to match slightly different context requirements (e.g., creating a record vs. updating it) leads to type drift and maintenance overhead. Utility types enforce a DRY (Don't Repeat Yourself) type architecture by allowing you to derive specialized interfaces from single sources of truth.
+Duplicating interfaces for similar shapes (create form vs. update form, API request vs. response) leads to type drift. Utility types derive specialized types from a single source of truth.
 
 ---
 
-## Primary Utility Types
+## Object Mutation Utilities
 
-### 1. Object Sizing & Mutation Utilities
+### Partial<T>
 
-These utilities modify property modifiers and construct object shapes:
-
-- **`Partial<T>`**: Converts all properties of type `T` to optional (`?`):
+Makes all properties optional:
 
 ```typescript
 interface User {
-  id: string;
+  id: number;
   name: string;
   email: string;
 }
-type UserUpdatePayload = Partial<User>; // { id?: string; name?: string; ... }
+
+type UserUpdate = Partial<User>;
+// { id?: number; name?: string; email?: string; }
+
+const update: UserUpdate = { name: 'Alice' }; // ✅ Only updating name
 ```
 
-- **`Required<T>`**: Converts all optional properties of type `T` to concrete, mandatory fields (removes the `?` modifiers).
-- **`Readonly<T>`**: Makes all properties of type `T` read-only, preventing reassignment.
+### Required<T>
 
-### 2. Selection & Exclusion Utilities
-
-These utilities filter properties out of existing object shapes:
-
-- **`Pick<T, K>`**: Constructs a new type by selecting a set of keys `K` from type `T`:
+Removes all optional modifiers (makes everything mandatory):
 
 ```typescript
-type UserContactInfo = Pick<User, 'name' | 'email'>; // { name: string; email: string; }
-```
-
-- **`Omit<T, K>`**: Constructs a type by picking all properties from type `T` and then removing keys `K`:
-
-```typescript
-type UserWithoutId = Omit<User, 'id'>; // { name: string; email: string; }
-```
-
-### 3. Function Extraction Utilities
-
-These extract type signatures directly from function types:
-
-- **`ReturnType<T>`**: Extracts the return type of a function type `T`:
-
-```typescript
-function getUser() {
-  return { id: '123', name: 'Alice' };
+interface Config {
+  host?: string;
+  port?: number;
+  timeout?: number;
 }
-type UserResult = ReturnType<typeof getUser>; // { id: string; name: string; }
+
+type StrictConfig = Required<Config>;
+// { host: string; port: number; timeout: number; }
+
+const config: StrictConfig = { host: 'localhost', port: 3000, timeout: 5000 };
 ```
 
-- **`Parameters<T>`**: Extracts the parameter types of a function type `T` as a tuple:
+### Readonly<T>
+
+Makes all properties read-only:
 
 ```typescript
-function saveUser(id: string, age: number) {}
-type SaveArgs = Parameters<typeof saveUser>; // [string, number]
+interface Point {
+  x: number;
+  y: number;
+}
+
+type ImmutablePoint = Readonly<Point>;
+
+const point: ImmutablePoint = { x: 10, y: 20 };
+// point.x = 30; // ❌ Error: cannot assign to readonly property
 ```
-
-### 4. Union Manipulation Utilities
-
-- **`Exclude<T, U>`**: Excludes types matching `U` from union type `T`.
-- **`Extract<T, U>`**: Extracts types matching `U` from union type `T`.
-- **`NonNullable<T>`**: Strips `null` and `undefined` options from type `T`.
 
 ---
 
-## Real-World Production Learnings
+## Property Selection Utilities
 
-In an enterprise database edit form module, our update API endpoint required the entity `id` to be mandatory, while all other update fields (such as `name`, `status`, `balance`) had to be optional. Instead of maintaining a separate, duplicate interface (`UserUpdateForm`), which would easily break when database columns were updated, we composed the payload dynamically:
+### Pick<T, K>
+
+Extract specific properties from a type:
 
 ```typescript
-interface BankAccount {
-  id: string;
-  owner: string;
-  balance: number;
-  routing: string;
-  status: 'active' | 'suspended';
-}
+type User = {
+  id: number;
+  name: string;
+  email: string;
+  password: string;
+};
 
-// Composition: id is required, all other fields are optional and extracted dynamically
-type AccountUpdatePayload = Pick<BankAccount, 'id'> &
-  Partial<Omit<BankAccount, 'id'>>;
+type UserPublicInfo = Pick<User, 'id' | 'name' | 'email'>;
+// { id: number; name: string; email: string; }
 
-const update: AccountUpdatePayload = {
-  id: 'acc-9012',
-  status: 'suspended', // Safe update of status only
+const user: UserPublicInfo = {
+  id: 1,
+  name: 'Alice',
+  email: 'alice@example.com',
 };
 ```
 
-This configuration guaranteed that if we added new columns to `BankAccount` later, they immediately became optional parameters in the update form payloads without manual typing.
+### Omit<T, K>
+
+Exclude specific properties from a type:
+
+```typescript
+type UserWithoutPassword = Omit<User, 'password'>;
+// { id: number; name: string; email: string; }
+
+type UserWithoutIdAndPassword = Omit<User, 'id' | 'password'>;
+// { name: string; email: string; }
+```
+
+### Record<K, T>
+
+Create an object with specific keys all having the same value type:
+
+```typescript
+type Status = 'pending' | 'active' | 'inactive';
+
+type StatusMessages = Record<Status, string>;
+// {
+//   pending: string;
+//   active: string;
+//   inactive: string;
+// }
+
+const messages: StatusMessages = {
+  pending: 'Processing...',
+  active: 'Live',
+  inactive: 'Archived',
+};
+```
+
+---
+
+## Function Type Utilities
+
+### ReturnType<T>
+
+Extract the return type of a function:
+
+```typescript
+function fetchUser(id: number) {
+  return { id, name: 'Alice', email: 'alice@example.com' };
+}
+
+type UserResponse = ReturnType<typeof fetchUser>;
+// { id: number; name: string; email: string; }
+
+async function fetchUserAsync(id: number) {
+  return { id, name: 'Bob' };
+}
+
+type UserAsyncResponse = ReturnType<typeof fetchUserAsync>;
+// Promise<{ id: number; name: string; }>
+```
+
+### Parameters<T>
+
+Extract parameter types as a tuple:
+
+```typescript
+function updateUser(id: number, name: string, email: string) {}
+
+type UpdateArgs = Parameters<typeof updateUser>;
+// [number, string, string]
+
+function invokeUpdate(...args: UpdateArgs) {
+  updateUser(...args);
+}
+```
+
+### ConstructorParameters<T>
+
+Extract constructor parameter types:
+
+```typescript
+class User {
+  constructor(id: number, name: string) {}
+}
+
+type UserConstructorArgs = ConstructorParameters<typeof User>;
+// [number, string]
+```
+
+### ThisParameterType<T>
+
+Extract the `this` type of a function (rarely used):
+
+```typescript
+function greet(this: User) {
+  console.log(this.name);
+}
+
+type UserContext = ThisParameterType<typeof greet>; // User
+```
+
+---
+
+## Union & Value Utilities
+
+### Exclude<T, U>
+
+Remove types from a union:
+
+```typescript
+type Status = 'pending' | 'active' | 'inactive' | 'deleted';
+
+type VisibleStatus = Exclude<Status, 'deleted'>;
+// 'pending' | 'active' | 'inactive'
+```
+
+### Extract<T, U>
+
+Keep only matching types from a union:
+
+```typescript
+type VisibleStatus = Extract<Status, 'active' | 'inactive'>;
+// 'active' | 'inactive'
+```
+
+### NonNullable<T>
+
+Remove `null` and `undefined`:
+
+```typescript
+type Value = string | null | undefined;
+
+type SafeValue = NonNullable<Value>;
+// string
+```
+
+### Awaited<T>
+
+Extract type from a Promise (recursively unwraps nested Promises):
+
+```typescript
+type PromiseUser = Promise<{ id: number; name: string }>;
+type User = Awaited<PromiseUser>;
+// { id: number; name: string }
+
+type NestedPromise = Promise<Promise<number>>;
+type Unwrapped = Awaited<NestedPromise>;
+// number
+```
+
+---
+
+## Real-World Example: API Payloads
+
+```typescript
+// Source of truth for user entity
+interface User {
+  id: number;
+  username: string;
+  email: string;
+  passwordHash: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Registration form: no id, password in plain text
+type RegisterPayload = Omit<
+  User,
+  'id' | 'passwordHash' | 'createdAt' | 'updatedAt'
+> & {
+  password: string;
+};
+
+// Update profile: only optional fields except id
+type UpdatePayload = Pick<User, 'id'> &
+  Partial<Omit<User, 'id' | 'passwordHash' | 'createdAt' | 'updatedAt'>>;
+
+// API response: no password fields
+type UserResponse = Omit<User, 'passwordHash'>;
+
+// All roles and their permissions
+type Role = 'admin' | 'user' | 'guest';
+type Permissions = Record<Role, string[]>;
+
+const permissions: Permissions = {
+  admin: ['read', 'write', 'delete'],
+  user: ['read', 'write'],
+  guest: ['read'],
+};
+```
+
+---
+
+## Composition Pattern: Reusable Type Recipes
+
+```typescript
+// Generic type recipes for common patterns
+type Identifiable = { id: number };
+type Timestamped = { createdAt: Date; updatedAt: Date };
+type Authored = { authorId: number };
+
+// Compose larger types from recipes
+interface BlogPost extends Identifiable, Timestamped, Authored {
+  title: string;
+  content: string;
+}
+
+// Create response type (remove internals, use public fields)
+type BlogPostResponse = Omit<BlogPost, 'authorId'>;
+
+// Create input type (no id, timestamps, or author)
+type CreateBlogPost = Omit<
+  BlogPost,
+  'id' | 'createdAt' | 'updatedAt' | 'authorId'
+>;
+```
+
+---
+
+## Common Pitfalls
+
+```typescript
+// ❌ Over-using utility types (reduces readability)
+type VeryComplex = Partial<Readonly<Omit<Pick<User, 'id' | 'name'>, 'name'>>>;
+
+// ✅ Break it down
+type UserIdOnly = Pick<User, 'id'>;
+type ReadOnlyUserId = Readonly<UserIdOnly>;
+
+// ❌ Using Partial for required fields
+type UserUpdate = Partial<User>;
+// Problem: could be empty, losing required id
+
+// ✅ Make id required, other fields optional
+type UserUpdate = Pick<User, 'id'> & Partial<Omit<User, 'id'>>;
+```
+
+---
+
+## Best Practices
+
+- ✅ Use utility types to maintain DRY principle
+- ✅ Compose types from base definitions
+- ✅ Use `Pick<T, K>` and `Omit<T, K>` for field selection
+- ✅ Use `Partial` and `Required` for conditional fields
+- ✅ Use `Record<K, V>` for key-value maps
+- ❌ Don't nest utility types excessively
+- ❌ Don't manually duplicate types when utilities can generate them
+- ❌ Don't use `any` as a shortcut when utilities can express intent
 
 ---
 
 ## Related Reading
 
-- [TypeScript Foundations](./basics.md)
+- [TypeScript Basics](./basics.md)
 - [Advanced Types](./advanced-types.md)
 - [Generics](./generics.md)
 

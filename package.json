@@ -7,12 +7,13 @@
     "lint": "markdownlint **/*.md",
     "link-check": "node scripts/link-check.js",
     "validate-blogs": "node scripts/validate-blog.js",
+    "validate-badges": "node scripts/validate-duplicate-badges.js",
     "prepare": "husky",
-    "validate": "yarn format && yarn lint && yarn link-check && yarn validate-blogs"
+    "validate": "yarn format && yarn lint && yarn link-check && yarn validate-blogs && yarn validate-badges"
   },
   "devDependencies": {
     "husky": "^9.1.7",
-    "lint-staged": "^17.0.8",
+    "lint-staged": "^17.3.0",
     "markdown-link-check": "^3.15.0",
     "markdownlint-cli": "^0.50.0",
     "prettier": "^3.9.6"

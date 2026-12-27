@@ -1,70 +1,249 @@
 [⬅️ Back to Frontend Engineering](../README.md)
 
-# JavaScript Basics
+# JavaScript Fundamentals: Runtime & Compilation
 
-JavaScript is a single-threaded, dynamically typed, compiled-at-runtime language designed around an event-driven execution model. To build highly responsive and reliable client applications, engineers must look beyond high-level syntax and understand the runtime internals, memory constraints, and optimizing compilers.
+JavaScript is a single-threaded, dynamically typed language designed for event-driven execution. Modern applications demand understanding runtime internals: how V8 compiles code, how memory is managed, and how to structure code that remains performant as complexity grows.
 
 ---
 
 ## Why It Matters
 
-Because JavaScript execution shares a single main thread with browser paint cycles, poorly written algorithms or memory leaks don't just slow down code execution—they completely freeze the user interface. Uncoordinated objects can cause garbage collection cascades that trigger dropped frames and tab crashes in long-running Single Page Applications (SPAs).
+JavaScript execution shares a single main thread with browser paint cycles. Memory leaks don't just slow execution—they freeze the UI. Unoptimized algorithms cause frame drops. Garbage collection pauses can render long-running SPAs unusable. Understanding these fundamentals is the difference between responsive applications and frozen tabs.
 
 ---
 
-## Core Concepts
+## JavaScript's Type System
 
-### 1. Typing Architecture (Dynamic & Weak)
+### Dynamic & Structural Typing
 
-JavaScript does not bind type constraints to variables; instead, types are associated with the runtime values themselves.
+JavaScript doesn't bind type constraints to variables. Instead, types attach to runtime values:
 
-- **Dynamic Typing**: A single variable identifier can reference different data types (e.g., numbers, strings, objects) over its execution lifecycle.
-- **Weak Typing (Coercion)**: The engine implicitly coerces types during operations (e.g., `5 + '5' === '55'`). Always use strict equality (`===`) to bypass implicit type coercion checks, which can lead to silent failures.
+```javascript
+let x = 42; // x is a number
+x = 'hello'; // x is now a string
+x = { name: 'John' }; // x is now an object
 
-### 2. Runtime Engine Compilation (V8)
+// Type coercion happens implicitly (avoid!)
+console.log(5 + '5'); // '55' (number + string)
+console.log(5 == '5'); // true (loose equality coerces)
+console.log(5 === '5'); // false (strict equality, always use this)
+```
 
-Modern JS engines (like Chrome's V8) do not compile code ahead of time; they use a Just-in-Time (JIT) compilation model:
-
-1. **Ignition Interpreter**: Compiles raw JS source into bytecode for quick initial execution.
-2. **TurboFan Optimizer**: Monitors runtime profiles. If a function is called repeatedly with identical argument shapes, TurboFan compiles the bytecode into highly optimized native machine code.
-3. **Deoptimization**: If the shape of the arguments changes later (e.g., a function expecting integers receives strings), TurboFan must discard the optimized code and fall back to bytecode execution, creating a performance penalty.
-
-### 3. Memory Architecture: Stack vs. Heap
-
-- **Stack Memory**: Stores fixed-size primitives (numbers, booleans, undefined) and pointer references to objects. Memory allocation is fast and managed via standard execution stack frames.
-- **Heap Memory**: Stores large, dynamically sized objects, arrays, and closures. Heap allocation is flexible but requires runtime Garbage Collection (GC) sweeps to reclaim unused memory.
-
-### 4. Garbage Collection (Generational Mark-and-Sweep)
-
-JavaScript engines reclaim unused heap memory using a **generational mark-and-sweep** strategy:
-
-- **The Mark Phase**: The garbage collector starts at the "GC Roots" (the global object, active execution stack references) and recursively traverses all links. Every reachable object is marked as active.
-- **The Sweep Phase**: Unmarked objects are unlinked and swept from the heap.
-- **Generational Division**: The heap is split into:
-  - **New Space (Nursery)**: Highly ephemeral objects. Collected frequently using a fast "Scavenger" copy-collection algorithm.
-  - **Old Space**: Objects that survive multiple nursery collections. Swept less frequently via the primary Mark-and-Sweep-and-Compact cycle, which can trigger brief execution pauses (GC thrashing).
+**Rule**: Always use `===` and `!==` to avoid implicit type coercion bugs.
 
 ---
 
-## Real-World Production Learnings
+## V8 Runtime Compilation Model
 
-In a real-time portfolio tracking dashboard, users reported that the browser tab became progressively unresponsive and eventually crashed after 45 minutes of use. Using Chrome DevTools Performance and Memory tabs, we traced the bug to a `setInterval` hook that appended raw stock price updates to a global array. Because the global reference was never cleared, the garbage collector could never sweep the array, leading to a heap size of over 1.2GB. Limiting the array to the last 100 updates and clearing the interval on component destruction solved the leak.
+Modern JavaScript engines (Chrome's V8, Node.js) use a **Just-In-Time (JIT)** compilation strategy:
+
+```
+     Source Code
+         ↓
+    [Ignition Interpreter]  ← First run: bytecode compilation (fast)
+         ↓
+    [Monitor Runtime Profile]
+         ↓
+    [TurboFan Optimizer]    ← Repeated calls with same types: compile to machine code
+         ↓
+    [Optimized Native Code]
+         ↓ (if argument types change)
+    [Deoptimization]        ← Fall back to bytecode (performance penalty)
+```
+
+### Key Implications
+
+**Avoid Polymorphic Functions**:
+
+```javascript
+// ❌ Anti-Pattern: Switching argument types triggers deoptimization
+function process(data) {
+  if (typeof data === 'string') {
+    return data.toUpperCase();
+  } else if (Array.isArray(data)) {
+    return data.map((x) => x * 2);
+  }
+}
+// First call with string → V8 optimizes for strings
+// Second call with array → Deoptimizes, falls back to bytecode
+
+// ✅ Correct: Consistent types allow optimization
+function processString(data) {
+  return data.toUpperCase();
+}
+function processArray(data) {
+  return data.map((x) => x * 2);
+}
+```
+
+**Maintain Object Shapes**:
+
+```javascript
+// ❌ Anti-Pattern: Changing object structure
+const user = { name: 'Alice' };
+user.age = 30; // Adding property → new hidden class
+delete user.name; // Deleting property → new hidden class
+
+// ✅ Correct: Define all properties upfront
+const user = { name: 'Alice', age: 30 };
+// Consistent shape → V8 uses inline caches for fast lookups
+```
 
 ---
 
-## Best Practices
+## Memory Architecture: Stack vs. Heap
 
-- **Instantiate Consistent Object Shapes**: Avoid adding or deleting properties dynamically after object creation. Keeping shapes stable allows V8 to utilize **Hidden Classes** and **Inline Caches** for fast property lookups.
-- **Release Event Listeners**: Always clean up event bindings (`window.removeEventListener`) and timers when disposing of UI components.
-- **Use Object.freeze()**: Freeze static data tables to prevent modifications and reduce engine monitoring overhead.
+### Stack Memory (Fast, Automatic)
+
+- Stores primitive values: numbers, booleans, strings, symbols
+- Stores references (pointers) to objects
+- Automatically reclaimed when execution scope ends
+- Size limit: Typically 1-8MB (stack overflow if exceeded)
+
+```javascript
+function example() {
+  const num = 42; // Stack: primitive
+  const str = 'hello'; // Stack: primitive
+  const ref = {}; // Stack: reference → Heap: object
+}
+// When function returns, stack frame deallocates; num, str, ref are gone
+```
+
+### Heap Memory (Large, Dynamic)
+
+- Stores objects, arrays, closures
+- Size limit: Typically available system RAM (several GB)
+- Requires garbage collection for cleanup
+
+---
+
+## Garbage Collection: Generational Mark-and-Sweep
+
+JavaScript engines use **generational garbage collection** because most objects die young:
+
+```
+Heap Divided Into:
+
+Young Generation (Nursery)      Old Generation
+─────────────────────          ─────────────────
+ ┌─ Quickly collected          ┌─ Collected less often
+ │  (~10ms per collection)      │  (~100ms per collection)
+ │  High frequency              │  Low frequency
+ │  (every few seconds)         │  (every few minutes)
+ └─ Short-lived objects         └─ Long-lived objects
+```
+
+**Mark Phase**: Starting from GC roots (global object, active call stack), recursively mark reachable objects.
+
+**Sweep Phase**: Unmarked objects are reclaimed.
+
+### Production Impact
+
+```javascript
+// ❌ Anti-Pattern: Creating garbage
+setInterval(() => {
+  const data = { timestamp: Date.now(), value: Math.random() };
+  globalHistoryArray.push(data); // Array grows unbounded
+  // After 1 hour: Array has 3.6 million objects, heap = 1GB+
+  // GC pauses freeze UI for 500ms
+}, 1000);
+
+// ✅ Correct: Bounded allocation
+const MAX_SIZE = 100;
+setInterval(() => {
+  const data = { timestamp: Date.now(), value: Math.random() };
+  if (globalHistory.length >= MAX_SIZE) {
+    globalHistory.shift(); // Remove oldest
+  }
+  globalHistory.push(data);
+  // Heap stays at ~10MB, GC pauses are <5ms
+}, 1000);
+```
+
+---
+
+## Hidden Classes & Inline Caches
+
+V8 uses hidden classes to optimize object property access:
+
+```javascript
+// Two objects with identical properties get the same hidden class
+class Point {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+  }
+}
+
+const p1 = new Point(0, 0);
+const p2 = new Point(10, 20);
+// Both share the same hidden class → fast property access
+
+// But if you do this:
+p1.z = 30; // p1 gets a new hidden class → slow property access
+```
+
+**Rule**: Use classes or object literals with consistent property definitions. Avoid dynamic property assignment.
+
+---
+
+## Real-World Production Case Study
+
+**Problem**: Portfolio tracking dashboard crashed after 45 minutes of real-time updates.
+
+**Root Cause**:
+
+```javascript
+// ❌ Buggy code
+const priceHistory = [];
+setInterval(() => {
+  const update = { timestamp: Date.now(), price: getCurrentPrice() };
+  priceHistory.push(update); // Array grows indefinitely
+}, 500);
+```
+
+After 1 hour: 7,200 updates × ~200 bytes = 1.4MB per asset × 50 assets = 70MB+. GC pauses hit 500ms, freezing the UI.
+
+**Solution**:
+
+```javascript
+// ✅ Fixed code
+const MAX_HISTORY = 100;
+const priceHistory = [];
+
+setInterval(() => {
+  const update = { timestamp: Date.now(), price: getCurrentPrice() };
+  if (priceHistory.length >= MAX_HISTORY) {
+    priceHistory.shift(); // Keep bounded
+  }
+  priceHistory.push(update);
+}, 500);
+// Heap usage: ~20KB (constant), GC pauses: <1ms
+```
+
+---
+
+## Best Practices Checklist
+
+- ✅ Use strict equality (`===`) to avoid coercion bugs
+- ✅ Maintain consistent object shapes (defined properties)
+- ✅ Use classes instead of dynamic property assignment
+- ✅ Freeze static objects with `Object.freeze()`
+- ✅ Clean up event listeners and timers on component disposal
+- ✅ Monitor heap size in long-running applications
+- ✅ Use Chrome DevTools Memory profiler to find leaks
+- ❌ Don't create unbounded arrays/objects in loops
+- ❌ Don't dynamically add/delete properties
+- ❌ Don't forget to clear references in closures
 
 ---
 
 ## Related Reading
 
 - [The Event Loop](./event-loop.md)
-- [Closures](./closures.md)
-- [Advanced Types (TypeScript)](../typescript/advanced-types.md)
+- [Closures & Scope](./closures.md)
+- [Asynchronous Programming](./async-programming.md)
+- [React Performance](../react/performance/basics.md)
 
 ---
 

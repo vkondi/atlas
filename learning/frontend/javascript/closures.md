@@ -1,85 +1,246 @@
 [⬅️ Back to Frontend Engineering](../README.md)
 
-# Closures
+# Closures: Lexical Scope & Memory Management
 
-A closure is the combination of a function bundled together with references to its surrounding state—its **lexical environment**. In JavaScript, closures are created automatically every time a function is declared, allowing the function to retain access to variables in its parent scope even after the parent function has finished executing.
+A closure is a function bundled with references to its surrounding lexical environment. Closures enable private state encapsulation, callbacks, and decorators. However, they keep parent scopes alive in memory, requiring careful management to avoid leaks.
 
 ---
 
 ## Why It Matters
 
-Closures are the structural basis for many JavaScript programming patterns, including private scope encapsulation (the module pattern), functional currying, callback handlers, and React custom hooks. However, because closures keep parent variable scopes alive in memory, they can trigger silent memory leaks if references are not managed properly.
+Closures power React hooks, event handlers, and module patterns. Mismanaging closure references can leak gigabytes of memory in long-running applications. Understanding scope and garbage collection implications is crucial.
 
 ---
 
-## Core Concepts
+## Lexical Scoping
 
-### 1. Lexical Scoping
-
-JavaScript uses static (or lexical) scoping. This means variable access and resolution are determined by the location of the variable and function declarations within the written source code structure, rather than the path of execution.
-
-### 2. The Scope Chain & Internal Working
-
-When a function executes, the runtime engine looks up variables through a sequential **Scope Chain**:
-
-1. **Local Scope**: Variables declared directly inside the active function.
-2. **Outer Lexical Environments**: Variables declared inside parent functions. The inner function maintains an internal `[[Environment]]` reference slot pointing to the parent's environment frame.
-3. **Global Scope**: Variables declared in the topmost environment context.
+JavaScript uses **static (lexical) scoping**: variable resolution is determined by where code is written, not how it's called.
 
 ```javascript
-function outerFunction() {
-  const outerVar = 'I am outer';
+const global = 'global';
 
-  return function innerFunction() {
-    console.log(outerVar); // Accesses outerVar via the scope chain
+function outer() {
+  const outerVar = 'outer';
+
+  function inner() {
+    const innerVar = 'inner';
+    console.log(innerVar); // 'inner' (local)
+    console.log(outerVar); // 'outer' (parent scope)
+    console.log(global); // 'global' (global scope)
+  }
+
+  return inner;
+}
+
+const closure = outer();
+closure();
+// Output: inner, outer, global
+// Even though outer() finished, innerFunction still accesses outerVar!
+```
+
+---
+
+## How Closures Work: The Scope Chain
+
+When looking up a variable, JavaScript searches:
+
+1. **Local scope** (current function)
+2. **Enclosing scopes** (parent functions, via `[[Environment]]` reference)
+3. **Global scope** (window in browser, globalThis in Node)
+
+```javascript
+function createMultiplier(factor) {
+  // factor = 5 is captured in closure
+  return function (x) {
+    return x * factor; // Accesses factor from closure
   };
 }
 
-const myClosure = outerFunction();
-myClosure(); // Logs: "I am outer"
+const double = createMultiplier(2);
+const triple = createMultiplier(3);
+
+console.log(double(10)); // 20
+console.log(triple(10)); // 30
+// Each closure has its own [[Environment]] pointing to its own factor value
 ```
 
-Even though `outerFunction` has returned and its execution frame is popped off the Call Stack, the lexical environment containing `outerVar` remains in **Heap Memory** because `innerFunction`'s internal `[[Environment]]` slot still holds a reference to it.
+---
 
-### 3. State Encapsulation (Private Variables)
+## Private State Encapsulation
 
-Closures allow engineers to hide state from the global scope, exposing it only through specific interfaces:
+Closures hide state from external access:
 
 ```javascript
-function createCounter() {
-  let count = 0; // Private state
+function createBankAccount(initialBalance) {
+  let balance = initialBalance; // Private (not accessible from outside)
 
   return {
-    increment: () => ++count,
-    decrement: () => --count,
-    getCount: () => count,
+    deposit(amount) {
+      balance += amount;
+      return balance;
+    },
+    withdraw(amount) {
+      if (amount <= balance) {
+        balance -= amount;
+        return balance;
+      }
+      throw new Error('Insufficient funds');
+    },
+    getBalance() {
+      return balance;
+    },
   };
 }
 
-const counter = createCounter();
-console.log(counter.getCount()); // 0
-counter.increment();
-console.log(counter.getCount()); // 1
-// console.log(count); // ReferenceError: count is not defined
+const account = createBankAccount(100);
+console.log(account.getBalance()); // 100
+account.deposit(50);
+console.log(account.getBalance()); // 150
+// balance is NOT accessible: account.balance returns undefined
 ```
 
 ---
 
-## The Loop & Closure Trap
+## Classic Pitfall: Loop Closures
 
-A classic JavaScript interview and debugging pitfall involves closures inside loops using the `var` keyword:
+### The Problem (with `var`)
 
 ```javascript
-// Pitfall: Logs "3" three times
+// ❌ Logs 3, 3, 3 (not 0, 1, 2!)
 for (var i = 0; i < 3; i++) {
   setTimeout(() => console.log(i), 100);
 }
-
-// Solution: Logs 0, 1, 2
-for (let i = 0; i < 3; i++) {
-  setTimeout(() => console.log(i), 100);
-}
+// Why? var is function-scoped, not block-scoped.
+// By the time setTimeout callbacks run, i = 3 (loop finished)
+// All callbacks reference the same `i` variable
 ```
+
+### Solutions
+
+```javascript
+// Solution 1: Use let (block-scoped)
+for (let i = 0; i < 3; i++) {
+  setTimeout(() => console.log(i), 100); // Logs 0, 1, 2 ✅
+}
+// Each iteration gets its own block scope with its own `i`
+
+// Solution 2: IIFE wrapper (pre-ES6)
+for (var i = 0; i < 3; i++) {
+  (function (capturedI) {
+    setTimeout(() => console.log(capturedI), 100);
+  })(i);
+}
+// IIFE creates new scope for each iteration
+```
+
+---
+
+## Memory Management: WeakMap for Closures
+
+Closures holding references can prevent garbage collection:
+
+```javascript
+// ❌ Potential memory leak
+const listeners = new Map();
+
+function addListener(element, callback) {
+  if (!listeners.has(element)) {
+    listeners.set(element, []);
+  }
+  listeners.get(element).push(callback);
+}
+
+// If element is removed from DOM, listeners Map still holds reference
+// Element can't be garbage collected!
+
+// ✅ Solution: WeakMap (weak references)
+const listeners = new WeakMap();
+
+function addListener(element, callback) {
+  if (!listeners.has(element)) {
+    listeners.set(element, []);
+  }
+  listeners.get(element).push(callback);
+}
+// If element is removed and no other references exist, GC can collect it
+// WeakMap automatically removes entries for collected objects
+```
+
+---
+
+## Production Pattern: Partial Application
+
+```javascript
+// Using closures for partial application
+function createValidator(minLength) {
+  return function (value) {
+    return value.length >= minLength;
+  };
+}
+
+const usernameValidator = createValidator(3);
+const passwordValidator = createValidator(8);
+
+console.log(usernameValidator('ab')); // false
+console.log(usernameValidator('alice')); // true
+console.log(passwordValidator('short')); // false
+console.log(passwordValidator('securepass123')); // true
+```
+
+---
+
+## Real-World Bug: Callback Memory Leak
+
+**Problem**: React component with event listener never garbage collects.
+
+```javascript
+function ChatComponent() {
+  const [messages, setMessages] = useState([]);
+
+  useEffect(() => {
+    const listener = (newMessage) => {
+      // Closure captures messages (which is a large array)
+      setMessages([...messages, newMessage]); // ❌ BUG
+    };
+    socket.on('message', listener);
+    // Listener holds closure reference to initial messages array
+    // If component remounts, old listeners accumulate
+    // return () => socket.off('message', listener); // FIX: cleanup
+  }, [messages]); // Every render creates new listener
+}
+
+// ✅ Correct
+useEffect(() => {
+  const listener = (newMessage) => {
+    setMessages((prev) => [...prev, newMessage]);
+  };
+  socket.on('message', listener);
+  return () => socket.off('message', listener); // Cleanup!
+}, []); // Empty deps: listener never recreated
+```
+
+---
+
+## Best Practices
+
+- ✅ Use `let`/`const` instead of `var` (block scoping)
+- ✅ Always cleanup event listeners and timers
+- ✅ Use WeakMap/WeakSet for DOM node metadata
+- ✅ Avoid capturing large objects in closures unnecessarily
+- ✅ Monitor closures in DevTools heap snapshots
+- ❌ Don't forget cleanup functions in useEffect
+- ❌ Don't hold references to removed DOM elements
+- ❌ Don't create closures in hot loops
+
+---
+
+## Related Reading
+
+- [Event Loop](./event-loop.md)
+- [Prototypes & Inheritance](./prototypes.md)
+- [React Hooks & Custom Patterns](../react/hooks/custom-hooks-patterns.md)
+
+---
 
 - **Why it fails**: `var` is function-scoped. The loop shares a single variable binding `i`. When the timers execute, `i` has already mutated to `3`.
 - **Why it works**: `let` is block-scoped. Each loop iteration creates a new lexical scope and variable binding for `i`, which the timeout closure captures.
@@ -101,3 +262,7 @@ In a custom React hook managing data charts (`useDataChart`), we stored a large 
 ---
 
 ![Hits](https://api.visitorbadge.io/api/visitors?path=vkondi.atlas.learning.frontend.javascript.closures.md)
+
+```
+
+```

@@ -1,87 +1,106 @@
 [⬅️ Back to Frontend Engineering](../../README.md)
 
-# Code Splitting
+# Code Splitting: Dynamic Loading & Lazy Components
 
-Code splitting is an optimization technique that breaks down a single, monolithic JavaScript bundle into smaller, on-demand chunks. This reduces the initial load time of the application by downloading only the code necessary for the current view.
+Code splitting breaks a monolithic JavaScript bundle into smaller chunks loaded on-demand. This reduces initial page load time by deferring code for routes, features, and libraries not immediately needed.
 
 ---
 
 ## Why It Matters
 
-In modern Single Page Applications (SPAs), bundle size grows exponentially as features are added. A large JavaScript bundle delays the **Time to Interactive (TTI)**, as browsers must download, parse, and execute the entire script before the page becomes responsive. Code splitting shifts this paradigm from "load everything upfront" to "load what you need, when you need it."
+As applications grow, so does bundle size. A 5MB JavaScript file delays **Time to Interactive (TTI)** by 5+ seconds on slow networks. Users see a blank screen while the browser downloads, parses, and executes everything before rendering. Code splitting shifts from "load everything" to "load what's needed now, fetch the rest on-demand".
+
+**Impact**:
+
+- Initial bundle: 2MB → 500KB (4x faster initial load)
+- Route chunks: 300-500KB each (lazy-loaded on navigation)
+- Library chunks: Loaded on first use (export PDF, charts, etc.)
 
 ---
 
-## Core Implementations
+## Strategy 1: Dynamic Imports (ES Modules)
 
-### 1. Dynamic Imports (`import()`)
-
-At the core of JavaScript code splitting is the ES dynamic `import()` statement. Unlike static imports, dynamic imports are evaluated at runtime and return a Promise that resolves to the module.
+The JavaScript standard `import()` function loads modules at runtime, returning a Promise.
 
 ```javascript
-// Static Import (Bundled upfront)
-// import { calculateTax } from './utils';
+// Static import: Bundled upfront
+import { formatCurrency } from './utils';
 
-// Dynamic Import (Split into a separate chunk, loaded on call)
-button.addEventListener('click', () => {
-  import('./utils')
-    .then((module) => {
-      const tax = module.calculateTax(100);
-      console.log(tax);
-    })
-    .catch((err) => {
-      console.error('Failed to load chunk', err);
-    });
+// Dynamic import: Split into separate chunk, loaded on use
+button.addEventListener('click', async () => {
+  try {
+    const { formatCurrency } = await import('./utils');
+    console.log(formatCurrency(100)); // Output: $100.00
+  } catch (err) {
+    console.error('Failed to load utils chunk', err);
+  }
 });
 ```
 
+**Use Cases**:
+
+- Heavy libraries (PDF export, charting, data processing)
+- Features hidden behind user interactions (modals, accordions)
+- Admin-only functionality
+
 ---
 
-### 2. React.lazy & Suspense
+## Strategy 2: React.lazy & Suspense
 
-React provides the `React.lazy` API to declare dynamic component imports, which are then rendered inside a `<Suspense>` boundary to handle loading fallbacks gracefully.
+React's `React.lazy` wraps dynamic component imports, paired with `<Suspense>` for loading UI.
 
-```jsx
-import React, { lazy, Suspense } from 'react';
+```javascript
+import { lazy, Suspense } from 'react';
 
-// Dynamically import the heavy Chart component
-const HeavyChart = lazy(() => import('./components/HeavyChart'));
+// Lazy-loaded component (split into separate chunk)
+const AdminPanel = lazy(() => import('./AdminPanel'));
+const Analytics = lazy(() => import('./Analytics'));
 
 function Dashboard() {
   return (
     <div>
-      <h1>User Dashboard</h1>
-      <Suspense fallback={<div>Loading chart component...</div>}>
-        <HeavyChart />
+      <h1>Dashboard</h1>
+      {/* Loading state while chunk downloads */}
+      <Suspense fallback={<div>Loading admin panel...</div>}>
+        <AdminPanel />
+      </Suspense>
+
+      <Suspense fallback={<div>Loading analytics...</div>}>
+        <Analytics />
       </Suspense>
     </div>
   );
 }
 ```
 
+**Key Points**:
+
+- Chunk downloads only when component mounts
+- While downloading, `fallback` JSX is rendered
+- After chunk loads, component renders normally
+- Errors throw into nearest Error Boundary
+
 ---
 
-## Architectural Splitting Strategies
+## Strategy 3: Route-Level Splitting
 
-### Route-Level Splitting
+The highest-impact pattern. Split by route so each page is a separate chunk.
 
-The most common and effective splitting pattern is to split bundles by page routes. Since users only visit one page at a time, there is no need to load code for other routes.
-
-```jsx
+```javascript
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import React, { lazy, Suspense } from 'react';
 
-const Home = lazy(() => import('./routes/Home'));
-const Profile = lazy(() => import('./routes/Profile'));
-const Settings = lazy(() => import('./routes/Settings'));
+const Home = lazy(() => import('./pages/Home'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Settings = lazy(() => import('./pages/Settings'));
 
 function App() {
   return (
     <Router>
-      <Suspense fallback={<div className="spinner">Navigating...</div>}>
+      <Suspense fallback={<LoadingSpinner />}>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/profile" element={<Profile />} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/settings" element={<Settings />} />
         </Routes>
       </Suspense>
@@ -90,51 +109,76 @@ function App() {
 }
 ```
 
-### Component & Library-Level Splitting
+**Benefits**:
 
-For modules or overlays that are not visible immediately (e.g., modals, slide-overs, export templates, or heavy utility libraries like `lodash` or `moment`), load them only when triggered by user interaction.
-
-```jsx
-function ExportButton() {
-  const handleExport = async () => {
-    // Dynamic import of the utility library AND component code
-    const { saveAs } = await import('file-saver');
-    const { generatePDF } = await import('../../utils/pdf-generator');
-
-    const blob = await generatePDF();
-    saveAs(blob, 'report.pdf');
-  };
-
-  return <button onClick={handleExport}>Export PDF</button>;
-}
-```
+- Initial load: Only Home chunk (300-500KB)
+- Dashboard chunk loads when user navigates to `/dashboard`
+- Each route independent of others
 
 ---
 
-## Production Resiliency
+## Strategy 4: Library & Feature Splitting
 
-### 1. Handling Chunk Loading Failures (Error Boundaries)
+Defer loading heavy libraries until needed.
 
-In production, network fluctuations can cause dynamic import chunks to fail to load, resulting in a blank page or a crash. **Always wrap lazy-loaded components in an Error Boundary.**
+```javascript
+function ExportButton() {
+  const handleExportPDF = async () => {
+    try {
+      // Load PDF library only when user clicks export
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF();
+      doc.text('Report', 10, 10);
+      doc.save('report.pdf');
+    } catch (err) {
+      console.error('Failed to export', err);
+    }
+  };
 
-```jsx
-import React from 'react';
+  return <button onClick={handleExportPDF}>Export as PDF</button>;
+}
+```
 
-class SafeSuspense extends React.Component {
-  state = { hasError: false };
+**Common Use Cases**:
 
-  static getDerivedStateFromError() {
+- PDF/CSV export libraries (file-saver, xlsx)
+- Chart libraries (chart.js, d3)
+- Rich text editors
+- Code editors
+
+---
+
+## Production Patterns: Error Handling & Preloading
+
+### Error Boundary for Chunk Failures
+
+Network errors during chunk load should be handled gracefully:
+
+```javascript
+class ChunkErrorBoundary extends React.Component {
+  state = { hasError: false, retry: 0 };
+
+  static getDerivedStateFromError(error) {
     return { hasError: true };
   }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('Chunk load failed:', error);
+    // Send to error tracking service
+    reportErrorToService(error);
+  }
+
+  handleRetry = () => {
+    // Force re-mount by incrementing key
+    this.setState((state) => ({ retry: state.retry + 1, hasError: false }));
+  };
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="error-card">
-          <p>Failed to load this section due to a connection issue.</p>
-          <button onClick={() => this.setState({ hasError: false })}>
-            Retry
-          </button>
+        <div style={{ padding: '20px', textAlign: 'center' }}>
+          <p>Failed to load this section. Please check your connection.</p>
+          <button onClick={this.handleRetry}>Retry</button>
         </div>
       );
     }
@@ -142,11 +186,79 @@ class SafeSuspense extends React.Component {
   }
 }
 
-// Usage:
-// <SafeSuspense><Suspense fallback={...}><LazyComponent /></Suspense></SafeSuspense>
+// Usage
+<ChunkErrorBoundary>
+  <Suspense fallback={<Spinner />}>
+    <HeavyComponent />
+  </Suspense>
+</ChunkErrorBoundary>;
 ```
 
-### 2. Preloading Chunks on Hover
+### Preloading on Hover/Focus
+
+Preemptively load chunks before user interaction:
+
+```javascript
+const AdminPanel = lazy(() => import('./AdminPanel'));
+
+function AdminLink() {
+  const handleMouseEnter = () => {
+    // Preload chunk on hover (won't re-import if already loaded)
+    import('./AdminPanel');
+  };
+
+  return (
+    <Link to="/admin" onMouseEnter={handleMouseEnter}>
+      Admin Panel
+    </Link>
+  );
+}
+```
+
+---
+
+## Measuring Impact
+
+Use browser DevTools to verify code splitting effectiveness:
+
+1. **Network Tab**: Check chunk sizes and load times
+2. **Performance Tab**: Measure Time to Interactive (TTI)
+3. **Lighthouse**: Run audit to identify optimization opportunities
+
+**Before Code Splitting**:
+
+- Main bundle: 2.5MB
+- Initial load: 8s on 3G
+- TTI: 12s
+
+**After Code Splitting**:
+
+- Main bundle: 500KB
+- Initial load: 1.5s on 3G
+- TTI: 3s
+
+---
+
+## Best Practices
+
+- ✅ Split by routes as first priority
+- ✅ Lazy-load modals, tabs, hidden sections
+- ✅ Lazy-load heavy libraries (PDF, charts, editors)
+- ✅ Wrap lazy components in Error Boundaries
+- ✅ Provide meaningful loading fallbacks
+- ✅ Preload chunks on user hover/focus
+- ✅ Monitor chunk load failures in production
+- ❌ Don't lazy-load critical above-fold content
+- ❌ Don't create too many tiny chunks (overhead)
+- ❌ Don't forget to handle errors
+
+---
+
+## Related Reading
+
+- [Performance Fundamentals](./basics.md)
+- [Component Optimization](./react-optimization.md)
+- [Memoization Patterns](./memoization.md)
 
 Waiting for a chunk to download _after_ clicking a link can feel sluggish. We can preload the chunk when the user hovers over the navigation link, achieving zero latency upon click.
 

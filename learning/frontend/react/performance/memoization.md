@@ -1,28 +1,26 @@
 [⬅️ Back to Frontend Engineering](../../README.md)
 
-# React Memoization
+# React Memoization Patterns & Tradeoffs
 
-Memoization in React acts as a performance guardrail to bypass redundant render phases. It involves caching component instances, computation outputs, and callback references in memory to stabilize dependency references across rendering ticks.
+Memoization caches computation results or component instances to prevent redundant work. When used correctly, memoization eliminates wasted renders. When misused, it adds memory overhead and dependency-tracking costs that exceed any performance gain.
 
 ---
 
 ## Why It Matters
 
-React compares props using **shallow comparison** (`Object.is`). If a component receives a prop whose memory reference changes on every render (such as an inline object, array, or function), the component will execute a full render cycle even if its physical content is identical. Properly using memoization avoids this overhead, but improper usage adds dependency-tracking costs without any performance gain.
+React's default shallow prop comparison means components receiving new object/function references re-render even if their values are unchanged. Strategic memoization prevents this, but it's not a free performance win—every memoized value has an overhead cost. The key skill is knowing **when** to memoize.
 
 ---
 
-## Core Memoization Tools
+## Memoization Tools
 
-### 1. `React.memo` (Component Caching)
+### `React.memo`: Prevent Component Re-renders
 
-`React.memo` is a higher-order component that wraps a functional component. It performs a shallow comparison of the component's previous and new props. If they are equal, React completely skips the render phase and reuses the last rendered output.
+Wraps a component to skip rendering if props haven't changed:
 
 ```javascript
-import React from 'react';
-
 const DataRow = React.memo(function DataRow({ label, value }) {
-  // Only renders if label or value changes
+  console.log('DataRow rendered');
   return (
     <tr>
       <td>{label}</td>
@@ -30,79 +28,128 @@ const DataRow = React.memo(function DataRow({ label, value }) {
     </tr>
   );
 });
+
+function App() {
+  const [count, setCount] = useState(0);
+
+  return (
+    <div>
+      <button onClick={() => setCount((c) => c + 1)}>Count: {count}</button>
+      {/* DataRow only re-renders if label or value changes */}
+      <DataRow label="ID" value={123} />
+    </div>
+  );
+}
 ```
 
-- **Custom Comparison**: You can pass a custom comparator function as a second argument if shallow comparison is insufficient:
+**Custom Comparison Function**:
 
 ```javascript
-const DataRow = React.memo(MyComponent, (prevProps, nextProps) => {
-  return prevProps.id === nextProps.id; // Return true to SKIP render
+const DataRow = React.memo(DataRowComponent, (prevProps, nextProps) => {
+  // Return true to SKIP render, false to render
+  return prevProps.id === nextProps.id; // Only compare ID
 });
 ```
 
 ---
 
-### 2. `useMemo` (Value Caching)
+### `useMemo`: Cache Expensive Calculations
 
-`useMemo` caches the calculated result of an expensive function between renders. It executes the calculation _only_ when one of the specified dependencies change.
+Memoizes computation results, re-calculating only when dependencies change:
 
 ```javascript
-const sortedItems = useMemo(() => {
-  return items.sort((a, b) => b.score - a.score);
-}, [items]); // Re-runs sorting only if the items reference changes
+function ProductList({ products, sortBy }) {
+  // Without useMemo: Sorts on every render (expensive!)
+  // const sorted = products.sort((a, b) => b[sortBy] - a[sortBy]);
+
+  // With useMemo: Sorts only when products or sortBy changes
+  const sorted = useMemo(() => {
+    console.log('Sorting...');
+    return products.sort((a, b) => b[sortBy] - a[sortBy]);
+  }, [products, sortBy]);
+
+  return <List items={sorted} />;
+}
 ```
 
-> [!TIP]
-> Avoid wrapping basic variables or quick assignments in `useMemo`. The overhead of memory allocation and dependency diffing for simple tasks (like `useMemo(() => a + b, [a, b])`) is higher than the execution cost itself.
+**When to Use `useMemo`**:
+
+- ✅ Expensive computations (sorting 10k+ items, complex filtering)
+- ✅ Creating objects/arrays that are props to `React.memo` children
+- ✅ Expensive calculations in render path
+- ❌ Simple operations (string concat, single comparisons)
+- ❌ Creating small primitive values
 
 ---
 
-### 3. `useCallback` (Function Reference Caching)
+### `useCallback`: Stabilize Function References
 
-`useCallback` caches the callback function definition itself between renders. It returns the exact same function reference unless its dependencies change.
+Memoizes function definitions so they maintain identity across renders:
 
 ```javascript
-const handleSelect = useCallback((id) => {
-  setSelectedId(id);
-}, []); // Reference is stable forever
+function SearchComponent() {
+  const [query, setQuery] = useState('');
+
+  // Without useCallback: New function every render
+  // const handleChange = (e) => setQuery(e.target.value);
+
+  // With useCallback: Same function reference until dependencies change
+  const handleChange = useCallback((e) => {
+    setQuery(e.target.value);
+  }, []); // Empty deps = function never changes
+
+  return (
+    <>
+      <input onChange={handleChange} />
+      {/* Pass to React.memo child to prevent re-renders */}
+      <SearchResults query={query} onChange={handleChange} />
+    </>
+  );
+}
+
+const SearchResults = React.memo(({ query, onChange }) => {
+  return <div>Results for: {query}</div>;
+});
 ```
 
 ---
 
-## The Reference Chain Pitfall
+## The Memoization Chain: Reference Stability
 
-A common trap in React performance tuning is breaking the reference chain. **`React.memo` will not work if parent components pass unmemoized references as props.**
+`React.memo` only works if **all props are stable**. If a parent passes an inline object or function, the memoization chain breaks:
 
-#### Broken Pattern (Broken Memoization Chain)
+### Anti-Pattern: Broken Chain
 
-```jsx
-const ChildComponent = React.memo(({ onClick, config }) => {
+```javascript
+const ChildComponent = React.memo(({ config, onClick }) => {
   return <button onClick={onClick}>{config.title}</button>;
 });
 
 function ParentComponent() {
   const [count, setCount] = useState(0);
 
-  // BUG: Inline object & function recreate new references on every render!
   return (
     <div>
       <button onClick={() => setCount((c) => c + 1)}>Increment</button>
+      {/* BUG: Every render creates new objects → ChildComponent re-renders */}
       <ChildComponent
-        onClick={() => console.log('Clicked')}
         config={{ title: 'Submit' }}
+        onClick={() => console.log('Clicked')}
       />
     </div>
   );
 }
 ```
 
-#### Corrected Pattern (Intact Memoization Chain)
+**Result**: ChildComponent re-renders 100% of the time, defeating `React.memo`.
 
-```jsx
+### Correct Pattern: Intact Chain
+
+```javascript
 function ParentComponent() {
   const [count, setCount] = useState(0);
 
-  // Solution: Stabilize props using useCallback and useMemo
+  // Stabilize props using useCallback and useMemo
   const handleClick = useCallback(() => {
     console.log('Clicked');
   }, []);
@@ -112,7 +159,8 @@ function ParentComponent() {
   return (
     <div>
       <button onClick={() => setCount((c) => c + 1)}>Increment</button>
-      <ChildComponent onClick={handleClick} config={config} />
+      {/* Props are stable → ChildComponent skips render */}
+      <ChildComponent config={config} onClick={handleClick} />
     </div>
   );
 }
@@ -120,34 +168,132 @@ function ParentComponent() {
 
 ---
 
-## Real-World Production Learnings
+## Memoization Decision Tree
 
-In an interactive charting system displaying live log streams, the application suffered from constant frame drops during stream surges. The profile timeline showed that a custom `TimelineMarker` child component (which was wrapped in `React.memo`) was re-rendering 40 times per second even when its active position did not shift.
+```
+                Is the component expensive to render?
+                        /                          \
+                       Yes                          No
+                      /                              \
+            Use React.memo         Does it receive props from parent?
+                |                           /                 \
+                |                         Yes                   No
+                |                         /                      \
+                |            Are props stable?           Skip Memoization
+                |             /           \
+                |            Yes           No
+                |            /              \
+                |    Use React.memo    Memoize parent's
+                |                      object/function props
+```
 
-We traced the issue to a parent layout setting:
-`<TimelineMarker position={pos} formatOptions={{ locale: 'en-US' }} />`
+---
 
-The inline object literal `{ locale: 'en-US' }` was instantiated as a fresh memory address on every frame render, causing `React.memo`'s shallow comparison to fail every single time.
+## Common Memoization Anti-Patterns
 
-We refactored this by extracting the configuration object to a static module-level constant outside the component:
+### Anti-Pattern 1: Memoizing Too Early
 
 ```javascript
-const FORMAT_OPTIONS = { locale: 'en-US' }; // Immutable reference
+// ❌ Unnecessary: Simple component, no prop changes
+const SimpleButton = React.memo(({ label }) => {
+  return <button>{label}</button>;
+});
+
+// ✅ Correct: Only memoize if it actually prevents re-renders
+const Button = ({ label }) => <button>{label}</button>;
+```
+
+### Anti-Pattern 2: Creating New Dependencies
+
+```javascript
+// ❌ Anti-Pattern: Creates new array every render
+const filtered = useMemo(
+  () => items.filter((i) => i.category === 'active'),
+  [items, items.length], // items.length is derived—adds no benefit
+);
+
+// ✅ Correct: Minimal dependencies
+const filtered = useMemo(
+  () => items.filter((i) => i.category === 'active'),
+  [items],
+);
+```
+
+### Anti-Pattern 3: Over-Memoizing State Setters
+
+```javascript
+// ❌ Unnecessary: setState is already stable
+const [count, setCount] = useState(0);
+const memoizedSetCount = useCallback(setCount, []);
+
+// ✅ Correct: setState doesn't change, use directly
+const [count, setCount] = useState(0);
+// setCount is already stable across renders
+```
+
+---
+
+## Real-World Production Bug Fix
+
+**Problem**: An interactive charting system displaying live log streams suffered constant frame drops. CPU profiling showed a `TimelineMarker` child component (wrapped in `React.memo`) re-rendering 40 times per second even when its position didn't change.
+
+**Root Cause**:
+
+```javascript
+// Parent rendering inline object
+<TimelineMarker position={pos} formatOptions={{ locale: 'en-US' }} />
+```
+
+New object reference on every frame → `React.memo` comparison fails → re-render.
+
+**Solution**:
+
+```javascript
+// Extract to constant
+const FORMAT_OPTIONS = { locale: 'en-US' };
 
 function Parent() {
-  // ...
   return <TimelineMarker position={pos} formatOptions={FORMAT_OPTIONS} />;
 }
 ```
 
-This single reference fix prevented all redundant renders, dropping the average render cycle time for the timeline from 16.4ms to 0.2ms, restoring a smooth 60 FPS user experience.
+**Result**: Render cycle time dropped from 16.4ms to 0.2ms. Smooth 60 FPS restored.
+
+---
+
+## Performance Profiling Tips
+
+Use React DevTools Profiler to verify memoization effectiveness:
+
+1. Record a performance profile
+2. Look for unexpected component renders
+3. If a memoized component renders when props didn't change, check parent's prop stability
+4. Use the flame graph to identify hot components
+
+---
+
+## Best Practices Checklist
+
+- ✅ Profile before optimizing (don't guess at bottlenecks)
+- ✅ Use `React.memo` for expensive components receiving many props
+- ✅ Use `useMemo` for expensive calculations only
+- ✅ Use `useCallback` when passing functions to `React.memo` children
+- ✅ Keep dependencies minimal and accurate
+- ✅ Memoize parent props when wrapping child in `React.memo`
+- ❌ Don't memoize simple components or calculations
+- ❌ Don't create new dependencies in dependency arrays
+- ❌ Don't memoize everything "just in case"
 
 ---
 
 ## Related Reading
 
-- [React Performance Fundamentals](./basics.md)
 - [Component Optimization](./react-optimization.md)
+- [Performance Fundamentals](./basics.md)
+- [Custom Hooks Patterns](../hooks/custom-hooks-patterns.md)
+
+---
+
 - [Standard React Hooks](../hooks/standard-hooks.md)
 
 ---
