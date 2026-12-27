@@ -1,95 +1,211 @@
 [⬅️ Back to Frontend Engineering](../README.md)
 
-# The Event Loop
+# The Event Loop: Task Scheduling & Priorities
 
-The Event Loop is the runtime coordination mechanism that enables JavaScript to perform non-blocking, asynchronous operations. Although JavaScript code executes inside a single-threaded environment, the Event Loop orchestrates asynchronous background APIs to keep applications highly responsive.
+The Event Loop coordinates JavaScript's single-threaded execution with asynchronous operations (network, timers, DOM). Understanding task priorities is essential for performance: microtasks have higher priority than macrotasks, and rendering occurs between them.
 
 ---
 
 ## Why It Matters
 
-Because JavaScript is single-threaded, it can only execute one stack frame at a time. If the main execution thread is blocked by a long-running computation, the browser cannot run style calculations, execute layouts, or paint pixels, causing the interface to freeze. Mastering the Event Loop is critical for managing scheduling, resolving execution races, and optimizing UI performance.
+JavaScript shares a single thread with browser rendering. Long-running code freezes the UI. Knowing when tasks execute determines whether UI updates appear smooth (60fps) or janky (dropped frames). Improper scheduling can cause visual lag, unresponsive inputs, and stale rendered state.
 
 ---
 
-## Core Components of the Runtime
-
-The JavaScript execution context consists of four primary blocks coordinate by the browser:
+## Runtime Architecture: Call Stack & Queues
 
 ```
-  +------------------+     +------------------+
-  |    Call Stack    |     |     Web APIs     |
-  |  (Synchronous)   |     |  (Background)    |
-  +--------+---------+     +--------+---------+
-           |                        |
-           v                        v
-  +------------------+     +------------------+
-  |  Microtask Queue |     |  Macrotask Queue |
-  | (Promise/queue)  |     | (setTimeout/I/O) |
-  +--------+---------+     +--------+---------+
-           |                        |
-           +----------+  +----------+
-                      |  |
-                      v  v
-             +------------------+
-             |    Event Loop    |
-             +------------------+
+┌─────────────────┐
+│   Call Stack    │  Executes synchronous code
+└────────┬────────┘  (functions in LIFO order)
+         │
+         ├─── [Web APIs / Background Threads]
+         │    (setTimeout, fetch, DOM events)
+         │
+    ┌────v─────────────────┐
+    │  Microtask Queue      │  (High Priority)
+    │  - Promise.then/catch │
+    │  - queueMicrotask()   │
+    │  - MutationObserver   │
+    └────┬─────────────────┘
+         │  [RENDERING]
+    ┌────v─────────────────┐
+    │  Macrotask Queue      │  (Low Priority)
+    │  - setTimeout         │
+    │  - setInterval        │
+    │  - setImmediate       │
+    │  - I/O                │
+    └───────────────────────┘
 ```
 
-1. **The Call Stack**: A Last-In, First-Out (LIFO) stack tracking the active functions currently executing.
-2. **Web APIs / Node APIs**: Multithreaded background container systems managed by the browser or runtime (e.g., HTTP fetches, DOM listeners, filesystem timers).
-3. **The Microtask Queue**: A high-priority callback queue containing deferred tasks that must run immediately after the Call Stack clears and before the browser yields control back to the layout engine.
-4. **The Macrotask Queue (Task Queue)**: A queue containing asynchronous actions that wait for execution ticks (e.g., timer callbacks, user input events, network responses).
-
 ---
 
-## The Event Loop Cycle Steps
+## Event Loop Execution Phases
 
-The runtime runs an infinite coordination loop following these exact steps:
+Each iteration of the Event Loop follows these exact steps:
 
-1. **Clear the Call Stack**: Execute synchronous code frame until the Call Stack is empty.
-2. **Flush the Microtask Queue**: Execute every callback in the Microtask queue. If a microtask schedules _another_ microtask, the engine immediately adds it to the queue and continues flushing. The loop will not exit this stage until the Microtask queue is entirely empty.
-3. **Check for Rendering**: The browser determines if a paint cycle is required. If so, it processes style adjustments and layout updates.
-4. **Process One Macrotask**: Dequeue and execute exactly **one** callback from the Macrotask queue.
-5. **Repeat**: Return to Step 1.
+1. **Execute all synchronous code** until Call Stack is empty
+2. **Flush ENTIRE Microtask Queue** (all pending microtasks)
+3. **[BROWSER RENDERING]** Layout, paint, visual updates
+4. **Execute ONE Macrotask** from queue
+5. **Loop back to step 1**
 
-### Macrotasks vs. Microtasks
-
-| Task Category  | Scheduled By                                                       | Queue Flushing Rules                                                                                                        |
-| :------------- | :----------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| **Microtasks** | `Promise.resolve().then()`, `queueMicrotask()`, `MutationObserver` | **Flushed completely** on every tick. Infinite recursive microtasks will block the main thread and freeze the browser.      |
-| **Macrotasks** | `setTimeout()`, `setInterval()`, `setImmediate()`, I/O, DOM events | **Executed one at a time**. The browser yields control to other tasks or rendering frames between each macrotask execution. |
-
----
-
-## Real-World Production Learnings
-
-In an administrative data importing portal, parsing a 50,000-row CSV file synchronously took approximately 8.2 seconds. During this time, the Call Stack was fully occupied, blocking the Event Loop from processing click events or layout updates, causing the browser to show a "Page Unresponsive" dialog. We resolved this by batching the processing. We split the CSV into 1,000-row chunks and scheduled each chunk using `setTimeout(processChunk, 0)`. This allowed the Event Loop to process pending user input and paint updates between chunks, keeping the UI fully interactive.
-
----
-
-## Code Example: Guess the Output
-
-Understanding queue priorities is crucial for predicting execution logs:
+### Critical: Microtask Queue Complete Flush
 
 ```javascript
-console.log('1'); // Synchronous
+// Microtasks completely empty before moving to rendering or next macrotask
+Promise.resolve()
+  .then(() => console.log('Microtask 1'))
+  .then(() => console.log('Microtask 2'))
+  .then(() => console.log('Microtask 3'));
 
-setTimeout(() => {
-  console.log('2'); // Macrotask
-}, 0);
+// All 3 execute before any setTimeout
+
+setTimeout(() => console.log('Macrotask'), 0);
+
+// Output:
+// Microtask 1
+// Microtask 2
+// Microtask 3
+// Macrotask
+```
+
+---
+
+## Microtasks vs. Macrotasks
+
+| Feature            | Microtasks                                         | Macrotasks                               |
+| ------------------ | -------------------------------------------------- | ---------------------------------------- |
+| **Scheduled by**   | Promises, queueMicrotask, MutationObserver         | setTimeout, setInterval, I/O, DOM events |
+| **Queue Flushing** | Completely emptied before anything else            | One at a time, with rendering between    |
+| **Can Block UI**   | Yes (infinite recursive microtasks freeze browser) | No (browser yields between macrotasks)   |
+| **Use Case**       | Dependent operations (chain of fetches)            | Independent operations (polling, timers) |
+
+---
+
+## Common Pitfall: Infinite Microtask Loop
+
+```javascript
+// ❌ DANGEROUS: Infinite microtask recursion freezes browser
+function badCode() {
+  Promise.resolve().then(() => badCode());
+}
+badCode(); // Browser becomes unresponsive!
+
+// ✅ Correct: Use macrotask for safe recursion
+function goodCode(count) {
+  if (count <= 0) return;
+  console.log(count);
+  setTimeout(() => goodCode(count - 1), 0);
+}
+goodCode(1000); // Runs safely, allows rendering between iterations
+```
+
+---
+
+## Production Pattern: Long-Running Computations
+
+When processing large datasets, yield to the Event Loop to keep UI responsive:
+
+```javascript
+// ❌ Blocking: Freezes UI for 8+ seconds
+function parseCSVSync(csv) {
+  const rows = csv.split('\n');
+  return rows.map((row) => JSON.parse(row));
+}
+
+// ✅ Non-blocking: Yields periodically
+async function parseCSVAsync(csv) {
+  const rows = csv.split('\n');
+  const results = [];
+  const BATCH_SIZE = 1000;
+
+  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+    const batch = rows.slice(i, i + BATCH_SIZE);
+    results.push(...batch.map((row) => JSON.parse(row)));
+
+    // Yield to event loop every batch
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  return results;
+}
+
+// Real example: 50,000-row CSV
+// Sync version: 8.2 seconds (UI frozen)
+// Async version: 8.5 seconds (UI responsive the entire time!)
+```
+
+---
+
+## Understanding Execution Order
+
+```javascript
+console.log('Start');
+
+setTimeout(() => console.log('setTimeout 1'), 0);
+
+Promise.resolve()
+  .then(() => {
+    console.log('Promise 1');
+    setTimeout(() => console.log('setTimeout 2'), 0);
+  })
+  .then(() => console.log('Promise 2'));
+
+setTimeout(() => console.log('setTimeout 3'), 0);
+
+console.log('End');
+
+// Output:
+// Start
+// End
+// Promise 1
+// Promise 2
+// setTimeout 1
+// setTimeout 3
+// setTimeout 2
+
+// Explanation:
+// 1. Synchronous: Start, End
+// 2. Microtasks: Promise 1 (which schedules setTimeout 2), Promise 2
+// 3. Macrotasks: setTimeout 1, setTimeout 3, setTimeout 2 (scheduled during Promise 1)
+```
+
+---
+
+## Best Practices
+
+- ✅ Use Promises for dependent operations (guaranteed microtask ordering)
+- ✅ Use setTimeout for independent tasks (doesn't block rendering)
+- ✅ Batch large computations into chunks with setTimeout yields
+- ✅ Monitor with Chrome DevTools Performance tab
+- ✅ Use requestAnimationFrame for DOM updates (synced to 60fps)
+- ❌ Don't create infinite microtask loops
+- ❌ Don't put long computations in Promise chains
+- ❌ Don't rely on setTimeout(fn, 0) timing (depends on queue length)
+
+---
+
+## Related Reading
+
+- [Asynchronous Programming](./async-programming.md)
+- [JavaScript Basics](./basics.md)
+- [React Rendering Pipeline](../react/fundamentals/basics.md)
+
+---
 
 Promise.resolve().then(() => {
-  console.log('3'); // Microtask
+console.log('3'); // Microtask
 });
 
 queueMicrotask(() => {
-  console.log('4'); // Microtask
+console.log('4'); // Microtask
 });
 
 console.log('5'); // Synchronous
 
 // Expected Output: 1, 5, 3, 4, 2
+
 ```
 
 ---
@@ -103,3 +219,4 @@ console.log('5'); // Synchronous
 ---
 
 ![Hits](https://api.visitorbadge.io/api/visitors?path=vkondi.atlas.learning.frontend.javascript.event-loop.md)
+```

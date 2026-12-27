@@ -1,2 +1,14 @@
 
 node_modules/
+
+# IDE
+.vscode/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local testing
+*.log
+.env.local
