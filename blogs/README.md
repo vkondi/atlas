@@ -39,6 +39,7 @@ Articles on utilizing local AI models, building personal RAG pipelines, and inte
 - [CAG: The Simpler Way to Ground Your LLM](./CAG_The_Simpler_Way_to_Ground_Your_LLM.md)
 - [Copilot Forgets Everything: Make It Stop](./Copilot_Forgets_Everything_Make_It_Stop.md)
 - [Everyone's Building AI Agents: Here's the One I Built for Myself](./Everyones_Building_AI_Agents_Heres_the_One_I_Built_for_Myself.md)
+- [I Built a Second Brain to Understand My Writing. It Started Questioning My Engineering Decisions.](./I-Built-a-Second-Brain-to-Understand-My-Writing.md)
 - [Knowledge Graphs: The Missing Piece in Most RAG Systems](./Knowledge_Graphs_The_Missing_Piece_in_Most_RAG_Systems.md)
 - [Ollama & OpenWebUI: Your Local AI Setup Guide](./Ollama__OpenWebUI_Your_Local_AI_Setup_Guide.md)
 - [So I Built This AI Thing That Doesnt Suck](./So_I_Built_This_AI_Thing_That_Doesnt_Suck.md)
